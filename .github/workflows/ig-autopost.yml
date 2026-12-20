@@ -1,0 +1,37 @@
+# IG HUB: posts the next Reel once a day at the time set in the app, and pulls Instagram stats.
+# Runs every hour; the job itself decides whether it's time. Needs one secret: FIREBASE_SERVICE_ACCOUNT.
+name: IG autopost
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write   # only used to keep this schedule from being switched off after 60 quiet days
+concurrency:
+  group: ig-autopost
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        working-directory: ig
+        run: |
+          npm install --no-audit --no-fund --loglevel=error
+          command -v ffprobe || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+      - name: Run
+        working-directory: ig
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node job.mjs
+      - name: Keep the schedule alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/ig-autopost.yml/enable" || true

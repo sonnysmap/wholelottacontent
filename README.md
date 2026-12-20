@@ -7,3 +7,11 @@ A daily content queue: TikTok posts for four accounts. Each post holds a Google 
 - Videos stay in Google Drive. For one-tap downloads, share the videos folder as "Anyone with the link can view".
 
 Host with GitHub Pages from the `main` branch root.
+
+## IG HUB (Instagram)
+
+Hold the logo (or tap ▾) to switch to IG HUB. It has its own queue of Reels, filled from the TikTok side with "Send to IG HUB", plus Stats, problems and tips.
+
+Posting runs on GitHub Actions (`.github/workflows/ig-autopost.yml` → `ig/job.mjs`) every hour. Once a day, after the time set in the app, it downloads the next video from Drive, checks it fits Reels, uploads it straight to Instagram through the Instagram API with Instagram Login, and posts it. Every few hours it pulls follower counts and Reel insights.
+
+It needs one repo secret, `FIREBASE_SERVICE_ACCOUNT` (a Firebase service-account key), and an Instagram token pasted into the app. Data lives under `users/<uid>/cq_ig`, `cq_igq` and `cq_iglog`. The job never prints tokens or captions, because Actions logs on a public repo are public. Run `cd ig && npm test` for the helper tests.

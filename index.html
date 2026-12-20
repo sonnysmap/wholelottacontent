@@ -15,7 +15,8 @@
 </head>
 <body>
 <header>
-  <div class="brand" role="img" aria-label="wholelottacontent"><span class="wlc"></span></div>
+  <div class="brand" role="button" tabindex="0" aria-label="Home. Hold to switch between TikTok and IG HUB"><span class="wlc"></span></div>
+  <button id="swBtn" class="swbtn" aria-label="Switch between TikTok and IG HUB">▾</button>
   <span id="sync" class="sync">Loading…</span>
   <button id="menuBtn" class="icon" aria-label="Settings">⋯</button>
 </header>
@@ -26,6 +27,7 @@
 <script src="config.js"></script>
 <script src="vendor.js"></script>
 <script src="seed.js"></script>
+<script src="ig.js"></script>
 <script src="app.js"></script>
 <script src="lock.js"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if(navigator.serviceWorker.controller){let r=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r){r=1;location.reload()}})}}</script>
