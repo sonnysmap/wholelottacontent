@@ -470,7 +470,7 @@ async function prepVideo(id) {
 }
 function prepHelp(err) {
   if (err.kind === 'api') return `The app needs Google's Drive API switched on to grab videos (it's free). Open <a class="link" href="${DRIVE_API}" target="_blank" rel="noopener">Drive API in Google Cloud</a>, check the project is <strong>themap</strong>, press <strong>Enable</strong>, wait a minute, then try again.`;
-  if (err.kind === 'key') return `Your Firebase browser key isn't allowed to use the Drive API. In <a class="link" href="${KEYS}" target="_blank" rel="noopener">Google Cloud → Credentials</a>, open the "Browser key", and under API restrictions add <strong>Google Drive API</strong>. Save, wait a minute, try again.`;
+  if (err.kind === 'key') return `Almost there: your Firebase key just needs permission for Drive. Your Firebase project already is a Google Cloud project, so sign in with the same Google account and open <a class="link" href="${KEYS}" target="_blank" rel="noopener">the themap project's API keys</a>. Under <strong>API Keys</strong> click <strong>Browser key (auto created by Firebase)</strong> → scroll to <strong>API restrictions</strong> → open the <strong>Select APIs</strong> list → tick <strong>Google Drive API</strong> → <strong>OK</strong> → <strong>Save</strong>. Wait about 5 minutes, then try again.`;
   if (err.kind === 'share') return 'Drive wouldn\'t share this file. Make sure the video (or its folder) is shared as "Anyone with the link can view".';
   if (err.kind === 'noshare') return 'This browser can\'t pass videos to other apps. Use Safari on iPhone or Chrome on Android, or download it below.';
   return 'Couldn\'t grab the video: ' + e_(err.msg) + '.';
