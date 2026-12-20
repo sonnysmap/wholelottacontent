@@ -402,7 +402,7 @@ function start(s) {
 }
 
 // Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
-const SEED_V = 4, seedState = {posts: false, meta: false, done: false, v: 0};
+const SEED_V = 5, seedState = {posts: false, meta: false, done: false, v: 0};
 function maybeSeed() {
   if (!seedState.posts || !seedState.meta || seedState.done || !window.CQ_SEED) return;
   seedState.done = true;
@@ -434,7 +434,7 @@ function maybeSeed() {
     const f = q.find(p => !inSeries.has(driveId(p.drive))); if (!f) return;
     save(f, {order: q[0].order - 1}); moved++; });
   w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n, filled, moved}));
-  if (n || filled || moved) { flash(n ? `Loaded ${n} new video${n > 1 ? 's' : ''} from your Drive folder` : filled ? `Added drafted captions to ${filled} videos` : 'Put your Day videos in order'); render(); }
+  if (n || filled || moved) { flash(n ? `Loaded ${n} new video${n > 1 ? 's' : ''} from your Drive folder` : filled ? `Updated captions on ${filled} video${filled > 1 ? "s" : ""}` : 'Put your Day videos in order'); render(); }
 }
 
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());
