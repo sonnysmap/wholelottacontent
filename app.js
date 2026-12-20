@@ -143,10 +143,34 @@ function render() {
   if (view === 'today') vToday(m); else vAcct(m, +view.slice(1) || 0);
 }
 
+// Download through the Drive API (Drive's own download links don't work from inside the app).
+// Phone: first tap loads the video, second tap opens the share sheet (Save Video, or straight into TikTok).
+// Computer: loads it, then saves the file.
+const dls = new Map();
+function saveFile(file) { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function ttDownload(btn) {
+  const did = btn.dataset.did, I = window.IGHUB, st = dls.get(did);
+  if (st && st.busy) return;
+  if (st && st.file) {
+    if (I.touch && navigator.share && (!navigator.canShare || navigator.canShare({files: [st.file]}))) navigator.share({files: [st.file]}).catch(e => { if (e && e.name !== 'AbortError') saveFile(st.file); });
+    else saveFile(st.file);
+    return;
+  }
+  dls.set(did, {busy: true}); btn.textContent = 'Loading… 0%';
+  try {
+    const file = await I.fetchDrive(did, btn.dataset.name, p => { btn.textContent = `Loading… ${p}%`; });
+    dls.set(did, {file});
+    if (I.touch && navigator.share) { btn.textContent = '↓ Save video'; btn.classList.add('ready'); flash('Video ready. Tap Save video, then Save Video or TikTok.'); }
+    else { btn.textContent = '↓ Download'; saveFile(file); }
+  } catch (err) {
+    dls.delete(did); btn.textContent = '↓ Download';
+    openSheet(`<div class="row"><h2 class="grow" style="margin:0">Couldn't download</h2><button class="icon" data-act="close">✕</button></div><p class="small">${err && err.kind ? I.prepHelp(err) : esc(String(err && err.message || err))}</p><a class="btn wide plain" href="${viewUrl(did)}" target="_blank" rel="noopener">Open in Drive instead</a>`);
+  }
+}
 function videoButtons(p) {
   const id = driveId(p.drive);
   if (!id) return `<div class="row vbtns"><span class="warn small">No video link yet</span><button class="btn sm" data-act="edit" data-id="${p.id}">Add Drive link</button></div>`;
-  return `<div class="vbtns"><a class="btn sm hot" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl">↓ Download</a><a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div>`;
+  return `<div class="vbtns"><a class="btn sm hot" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl" data-did="${id}" data-name="${esc(label(p))}">${dls.get(id) && dls.get(id).file && window.IGHUB && window.IGHUB.touch ? '↓ Save video' : '↓ Download'}</a><a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div>`;
 }
 // The post details, lit up like a film projection on a dark wall.
 function postCard(p, opts = {}) {
@@ -313,7 +337,7 @@ function openMenu(force) {
   <h2>Accounts</h2>${IDX.map(i => `<button class="item" data-act="acct-edit" data-acct="${i}" style="margin-bottom:6px"><div class="row"><span class="av a${i}">${esc(initial(i))}</span><div class="grow"><div class="t">${esc(acctName(i))}</div><div class="s">${esc(accts[i].handle || 'No handle')} · ${esc(accts[i].tags || 'no default hashtags')}</div></div></div></button>`).join('')}
   <h2>Archive</h2><button class="item" data-act="archive"><div class="t">Posted videos (${IDX.reduce((n, a) => n + postedOf(a).length, 0)})</div><div class="s">${IDX.map(a => `${esc(acctName(a))} ${postedOf(a).length}/${totalOf(a)}`).join(' · ')}</div></button>
   <h2>Lock</h2><div class="box" id="lockBox"><p class="small muted" style="margin:0">Checking this device…</p></div>
-  <h2>Downloading from Drive</h2><p class="small muted">The Download button works best when your videos folder in Drive is shared as "Anyone with the link can view". If it isn't, use Open in Drive and download from there. On iPhone, to get a video into Photos for TikTok, open it in the Drive app, tap ⋮ → Send a copy → Save video.</p>
+  <h2>Downloading videos</h2><p class="small muted">Download loads the video into the app (it needs Drive shared as "Anyone with the link can view" and the Google Drive API switched on). On iPhone, tap it once to load and again for the share sheet: pick Save Video to put it in Photos, or TikTok to go straight there. On a computer, it saves the file.</p>
   <h2>Backup</h2><button class="btn sm plain" data-act="export">Download everything (JSON)</button>
   ${window.CQ_RULES_BLOCKED ? rulesHelp() : ''}
   <p class="small muted" style="margin-top:20px">wholelottacontent · data lives in your Firebase under users/&lt;you&gt;/cq_*</p>`, lockBox);
@@ -367,7 +391,7 @@ document.addEventListener('click', e => {
   if (a && a.startsWith('ig-') && window.IGHUB) { window.IGHUB.act(a, t, e); return; }
   switch (a) {
     case 'close': closeSheet(); break;
-    case 'dl': break; // normal link navigation
+    case 'dl': if (window.IGHUB && t.dataset.did) { e.preventDefault(); ttDownload(t); } break;
     case 'copy': { e.preventDefault(); const p = posts.get(id); if (!p) break; const txt = t.dataset.what === 'caption' ? p.caption : t.dataset.what === 'tags' ? p.tags : fullText(p);
       if (!txt) { flash('Nothing to copy yet'); break; } copyText(txt, t); break; }
     case 'edit': editPost(id); break;

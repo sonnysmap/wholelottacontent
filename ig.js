@@ -444,10 +444,8 @@ const prepared = new Map(); // item id -> {file} or {err} or {pct}
 const touch = matchMedia('(pointer:coarse)').matches;
 const DRIVE_API = 'https://console.cloud.google.com/apis/library/drive.googleapis.com?project=themap-b9c29';
 const KEYS = 'https://console.cloud.google.com/apis/credentials?project=themap-b9c29';
-async function prepVideo(id) {
-  const A = W(), it = items.get(id), did = it && A.driveId(it.drive); if (!did) return;
-  prepared.set(id, {pct: 0}); manualSheet(id);
-  try {
+// Fetch a Drive video into a File. onPct gets 0-100. Throws {kind, msg}; prepHelp(err) explains it.
+async function fetchDrive(did, name, onPct) {
     const key = (window.FIREBASE_CONFIG || {}).apiKey;
     const r = await fetch(`https://www.googleapis.com/drive/v3/files/${did}?alt=media&key=${key}`);
     if (!r.ok) {
@@ -456,9 +454,15 @@ async function prepVideo(id) {
     }
     const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0, last = 0;
     for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length;
-      if (total && Date.now() - last > 250) { last = Date.now(); prepared.set(id, {pct: Math.round(got / total * 100)}); const el = document.getElementById('igpct'); if (el) el.textContent = Math.round(got / total * 100) + '%'; } }
+      if (total && onPct && Date.now() - last > 250) { last = Date.now(); onPct(Math.round(got / total * 100)); } }
     const type = r.headers.get('content-type') && r.headers.get('content-type').startsWith('video/') ? r.headers.get('content-type') : 'video/mp4';
-    const file = new File(parts, (it.title || 'reel').replace(/[^\w-]+/g, '-').slice(0, 40) + (type.includes('quicktime') ? '.mov' : '.mp4'), {type});
+    return new File(parts, (name || 'video').replace(/[^\w-]+/g, '-').slice(0, 40) + (type.includes('quicktime') ? '.mov' : '.mp4'), {type});
+}
+async function prepVideo(id) {
+  const A = W(), it = items.get(id), did = it && A.driveId(it.drive); if (!did) return;
+  prepared.set(id, {pct: 0}); manualSheet(id);
+  try {
+    const file = await fetchDrive(did, it.title || 'reel', p => { prepared.set(id, {pct: p}); const el = document.getElementById('igpct'); if (el) el.textContent = p + '%'; });
     if (navigator.canShare && !navigator.canShare({files: [file]})) throw {kind: 'noshare', msg: 'This browser can\'t share video files.'};
     prepared.set(id, {file});
   } catch (e) { console.error(e); prepared.set(id, {err: e.kind ? e : {kind: 'other', msg: String(e.message || e)}}); }
@@ -478,7 +482,7 @@ function manualSheet(id) {
   const who = connected() ? '<b>' + e_(handle()) + '</b>' : 'the new account';
   let share;
   if (!did) share = '<p class="warn small">No Drive link on this one yet.</p>';
-  else if (!navigator.share || !touch) share = `<p class="small muted">On your phone this button hands the video straight to Instagram. On a computer, download it and post from instagram.com.</p><div class="row"><a class="btn sm" href="${A.dlUrl(did)}" target="_blank" rel="noopener">↓ Download</a><button class="btn sm plain" data-act="ig-copy-open" data-id="${id}">Copy caption + open Instagram</button></div>`;
+  else if (!navigator.share || !touch) share = `<p class="small muted">On your phone this button hands the video straight to Instagram. On a computer, download it and post from instagram.com.</p><div class="row"><a class="btn sm" href="${A.dlUrl(did)}" target="_blank" rel="noopener" data-act="dl" data-did="${did}" data-name="${e_(it.title || 'reel')}">↓ Download</a><button class="btn sm plain" data-act="ig-copy-open" data-id="${id}">Copy caption + open Instagram</button></div>`;
   else if (pr.file) share = `<button class="btn hot wide" data-act="ig-share" data-id="${id}">Copy caption + share to Instagram</button><p class="small muted" style="margin-top:6px">In the share sheet pick <b>Instagram</b> (scroll the app row or tap More) → <b>Reels</b>. Then paste the caption. It's already copied.${cfg.trial !== false ? ' To make it a trial, turn on <b>Trial</b> on the share screen.' : ''}</p>`;
   else if (pr.pct != null) share = `<button class="btn wide" disabled>Getting the video… <span id="igpct">${pr.pct}%</span></button>`;
   else share = `${pr.err ? `<div class="prob err"><div class="grow"><p class="small" style="margin:0">${prepHelp(pr.err)}</p></div></div>` : ''}<button class="btn hot wide" data-act="ig-prep" data-id="${id}">${pr.err ? 'Try again' : 'Get the video ready'}</button><p class="small muted" style="margin-top:6px">Loads it into the app, so the next tap can hand it to Instagram.</p>`;
@@ -488,7 +492,7 @@ function manualSheet(id) {
   <div class="step"><span class="sn">1</span><div class="grow"><b>Send the video to Instagram</b>${share}</div></div>
   <div class="step"><span class="sn">2</span><div class="grow"><b>Check the account, then share</b><p class="small acctcheck">⚠ Instagram opens on whichever account you used last. Before you share, check that ${who} is selected at the top of the post screen (tap the name there to switch).</p></div></div>
   <div class="step"><span class="sn">3</span><div class="grow"><b>Done?</b><p class="small muted">Marking it posted moves it out of the queue and counts as today's post, so the auto-poster won't post again today.</p><button class="btn wide" data-act="ig-mark-posted" data-id="${id}">Mark as posted on Instagram</button></div></div>
-  ${did ? `<p class="small muted center" style="margin-top:12px">Other ways: <a class="link" href="${A.dlUrl(did)}" target="_blank" rel="noopener">download</a> · <a class="link" href="${A.viewUrl(did)}" target="_blank" rel="noopener">open in Drive</a> · <button class="link" data-act="ig-copy-open" data-id="${id}">copy caption + open Instagram camera</button></p>` : ''}`);
+  ${did ? `<p class="small muted center" style="margin-top:12px">Other ways: <a class="link" href="${A.dlUrl(did)}" target="_blank" rel="noopener" data-act="dl" data-did="${did}" data-name="${e_(it.title || 'reel')}">save to this phone</a> · <a class="link" href="${A.viewUrl(did)}" target="_blank" rel="noopener">open in Drive</a> · <button class="link" data-act="ig-copy-open" data-id="${id}">copy caption + open Instagram camera</button></p>` : ''}`);
 }
 
 /* ---------- setup + settings ---------- */
@@ -606,5 +610,5 @@ function summary() {
 document.addEventListener('change', ev => { const t = ev.target; if (!t.dataset || !t.dataset.igset) return;
   const k = t.dataset.igset, v = t.type === 'checkbox' ? t.checked : t.value; saveCfg({[k]: v});
   W().flash(k === 'trial' ? (v ? 'New posts go out as Trial Reels' : 'New posts go out as normal Reels') : 'Saved'); });
-window.IGHUB = {onSnap, render, go, act, menu, sheetRefresh, itemFor, statusWord, summary};
+window.IGHUB = {fetchDrive, prepHelp, touch, onSnap, render, go, act, menu, sheetRefresh, itemFor, statusWord, summary};
 })();
