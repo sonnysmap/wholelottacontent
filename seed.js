@@ -1,18 +1,18 @@
 // Videos from the Wholelottacontent Drive folder, loaded once into each signed-in queue.
 window.CQ_SEED = [
 {
-"drive": "https://drive.google.com/file/d/1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC/view",
-"acct": 0,
-"title": "Songwriting/cover #1",
-"caption": "day 2 of writing every day. softly spoken, awfully stoic",
-"tags": "#songwriting #songaday #originalmusic #newartist"
-},
-{
 "drive": "https://drive.google.com/file/d/173uh8IzAWVnyIji3jaQMz7BrofHSuf1K/view",
 "acct": 0,
-"title": "Songwriting/cover #2",
+"title": "Songwriting/cover #1",
 "caption": "flipped message in a bottle by the police 🌊",
 "tags": "#thepolice #messageinabottle #flip #cover #producer"
+},
+{
+"drive": "https://drive.google.com/file/d/1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC/view",
+"acct": 0,
+"title": "Songwriting/cover #2",
+"caption": "day 2 of writing every day. softly spoken, awfully stoic",
+"tags": "#songwriting #songaday #originalmusic #newartist"
 },
 {
 "drive": "https://drive.google.com/file/d/1wJs8xa8eXFDznGHjH60dUzQZbnFy--0G/view",
@@ -78,18 +78,18 @@ window.CQ_SEED = [
 "tags": "#songaday #songwriting #acoustic #newartist"
 },
 {
-"drive": "https://drive.google.com/file/d/1s3maI_CuJvPPAjsag72OcxtX1Th56BcO/view",
-"acct": 0,
-"title": "Songwriting/cover #12",
-"caption": "writing a song a day, day 4. in my heart you're the destination",
-"tags": "#songaday #songwriting #acoustic #lovesong"
-},
-{
 "drive": "https://drive.google.com/file/d/1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT/view",
 "acct": 0,
-"title": "Songwriting/cover #13",
+"title": "Songwriting/cover #12",
 "caption": "writing a song a day, day 3. throwing rocks at your window",
 "tags": "#songaday #songwriting #guitar #originalmusic"
+},
+{
+"drive": "https://drive.google.com/file/d/1s3maI_CuJvPPAjsag72OcxtX1Th56BcO/view",
+"acct": 0,
+"title": "Songwriting/cover #13",
+"caption": "writing a song a day, day 4. in my heart you're the destination",
+"tags": "#songaday #songwriting #acoustic #lovesong"
 },
 {
 "drive": "https://drive.google.com/file/d/1LifBz509yzTK0LuVUKbDMqKPZ7zjKvjN/view",
@@ -591,3 +591,5 @@ window.CQ_SEED = [
 ];
 // Drive IDs that have a non-black poster frame in posters/<id>.jpg
 window.CQ_POSTERS = ["1-2Pk-7aU4tfn1vY9YygwxwlrTcIB3Rcg", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "11-slDlUuZly-r4aJgiHCO7jYKULqUAZq", "13R15B8peZWuasphzihpdVhIGPlhWMDHa", "13V23KFRuoj518cgBXgVNiZ8JkUDD56mi", "14Ddh7vGZ6aPVSanA7fBV0nDvYE9SdPE5", "14IEusLINjs8sUbVp6T1hD9B0zgPw5IxL", "15ex2s31IglsJB8_bNDDVSn70Rw5ZbHfT", "16CgmJL-ksy9-w03ZvvJ1uFJWlrhcCsJO", "16VB8a-Et6hpLRgFAoUtQdZyZCl3i0BBx", "173uh8IzAWVnyIji3jaQMz7BrofHSuf1K", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT", "18QFnjcK9OxOdIT_iJE34ygMfMGBR8gLB", "19PGsEufF4MUDodQ215ggzA-4gU7fUYV6", "1AgA33GcYFcO3NKd8u9H_P6DFuL0nlPft", "1C4brluUcKIGcPwES_roRDswi4JcZtyvu", "1E1bhb5aBvKSvVurvliwiUc4YpNQ1ow7M", "1FqzwKbQGvPac1syosU7qtwDLEVkCUXnD", "1H4YfYBWtd74xOaiQsHfoqaZbtF9k8CRG", "1HON6gnE-CIk5I7hJGnxNAt4Acyn4a5o8", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1IOrRd3Ad73OHwz4_nWiBhAkmISNgQP_u", "1JFfjiLC5muSmkYxNnIz79-bUidRybRdG", "1JV5IbaYy5BOhS9TwyZZkuxlirvmV4lZ1", "1KJR1Ezg7J3oPpPausW9O8B837wTpmHoT", "1Knm_qWQXh5DnbUABBjKMmfxGQMVpdWvg", "1LifBz509yzTK0LuVUKbDMqKPZ7zjKvjN", "1M4r-EFZ2o0q8VUFl9O83muru-QGYJw8l", "1MScA-7qMK3Qre-53dX5RfP4OH8ZeTkUq", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1Q0PXDlMGWpYaLfoneRIwRLbZEAbMWxo5", "1QLpGBTS71_T8FPKekA4I5lZDy7BMwT0g", "1QMNqqzObrHfnNcUrWOk2Uw7juzhwFbR7", "1QpX0PgxcGt8f90fHScOS0y401fsx0wN0", "1R81R7UAYmT6tK2VJc9OebuZpkgCA7Gp8", "1RwFfSSq-Vr2XBNOU3o7kx8vod9T5CeUD", "1SkbBR_jlH4BQ1FqdjbIvWlD68XuJYEvn", "1TkaXqqeQJ-Tuk4gHJDCnXG_B1hBLCsHD", "1UJ_EmmMXG7zf2xPiyoQegjhmz1NScEgU", "1ViTblaLuvRItjOA1xoLN7V2rQjdocywX", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS", "1Ww7y0IC_PVRhns5cvRP0fienHHXRLzOS", "1XsrdH2LUnlW1S83JIwtqhJZ_k59CLCZq", "1Ykltc_WJVKnbvuf1fLiTDYx9dgKkjLZK", "1_aPi7IPq0yC5knpbd7XEgpoDJdzV9ziF", "1_g_qb9Bllf34hkldnmhCK7Jzoj8ayiCg", "1bJxrm5mC9iwA2q6xG5D_VbJ7Ut3YupA2", "1d06ZRCFATPO0zjMr08A0bhKa1vthkhqu", "1hy2z-zoy2XvGayaDLT-Q4ubQ6aqZhd4T", "1l0rTpuCe50OHAkmdGveZDX2sPKKB_37K", "1lfQSa5F-z1etmslxNvJoZogHbVY2HGNi", "1luRLcmfkqMZjbGcJPx0Dr8G5NIcdogfs", "1oPPqx9G8MZGnTYdmUa79R2DHDz5FNgpg", "1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1ol1__p-iUlgF4mAP3uhJES7vUAYizY5p", "1qqnJDkj8JhXHAFrsCGhHhlJB9SvhqRCi", "1rVZ48SVtPe6ZCBUGf6nYews72bUqv60F", "1rtb8Hlb0C7vNZIM9GEuNPMpCA1Yg3tfv", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "1sLfzou0maRVZm5VrZ3D4Dj0N8DI8kyD9", "1wJs8xa8eXFDznGHjH60dUzQZbnFy--0G", "1wose-0j7BaRC51CGqalEozGVMr1LGYit", "1xBZXiw4AqKkgwE0tDqn0Afb6Yngdea94", "1yd5ASFzLMNuKi7IuMAw9AH_Plfodj5Pn", "1yzjv2UtIvjR3wgY7Nf6kxsoBH6acdFaa"];
+// "Day N" series on iamsonnywright, each list in day order, so the queue posts them in order.
+window.CQ_SERIES = [["1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS"], ["1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT"]];

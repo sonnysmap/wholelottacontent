@@ -402,7 +402,7 @@ function start(s) {
 }
 
 // Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
-const SEED_V = 2, seedState = {posts: false, meta: false, done: false};
+const SEED_V = 3, seedState = {posts: false, meta: false, done: false};
 function maybeSeed() {
   if (!seedState.posts || !seedState.meta || seedState.done || !window.CQ_SEED) return;
   seedState.done = true;
@@ -415,11 +415,23 @@ function maybeSeed() {
   window.CQ_SEED.forEach(x => { const p = byDrive.get(driveId(x.drive) + '|' + x.acct); if (!p || p.caption || !x.caption) return;
     const ch = {caption: x.caption, tags: p.tags ? p.tags : normTags(x.tags), updated: Date.now()};
     posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); filled++; });
+  // v3: put each "Day N" series in day order, keeping the queue slots they already hold.
+  let moved = 0;
+  (window.CQ_SERIES || []).forEach(ids => {
+    const ps = ids.map(d => [...posts.values()].find(p => !p.posted && driveId(p.drive) === d)).filter(Boolean);
+    const slots = ps.map(p => p.order).sort((a, b) => a - b);
+    ps.forEach((p, i) => { if (p.order !== slots[i]) { const ch = {order: slots[i], updated: Date.now()}; posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); moved++; } });
+  });
+  // ...and don't open a queue with one of them: bring the first non-series video to the front.
+  const inSeries = new Set([].concat(...(window.CQ_SERIES || [])));
+  IDX.forEach(a => { const q = queueOf(a); if (!q.length || !inSeries.has(driveId(q[0].drive))) return;
+    const f = q.find(p => !inSeries.has(driveId(p.drive))); if (!f) return;
+    const ch = {order: q[0].order - 1, updated: Date.now()}; posts.set(f.id, {...f, ...ch}); w(store.update(COL.posts + '/' + f.id, ch)); moved++; });
   window.CQ_SEED.forEach(x => { if (have.has(driveId(x.drive))) return; have.add(driveId(x.drive));
     const p = {id: uid(), acct: x.acct, drive: x.drive, title: x.title || '', caption: x.caption || '', tags: normTags(x.tags), posted: null, order: ord[x.acct]++, created: Date.now()};
     posts.set(p.id, {...p, updated: Date.now()}); w(store.set(COL.posts + '/' + p.id, clean({...p, updated: Date.now()}))); n++; });
-  w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n, filled}));
-  if (n || filled) { flash(n ? `Loaded ${n} videos from your Drive folder` : `Added drafted captions to ${filled} videos`); render(); }
+  w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n, filled, moved}));
+  if (n || filled || moved) { flash(n ? `Loaded ${n} videos from your Drive folder` : filled ? `Added drafted captions to ${filled} videos` : 'Put your Day videos in order'); render(); }
 }
 
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());
