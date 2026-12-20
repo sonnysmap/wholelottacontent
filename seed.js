@@ -8,6 +8,15 @@ window.CQ_SEED = [
 "tags": "#thepolice #messageinabottle #flip #cover #producer"
 },
 {
+"drive": "https://drive.google.com/file/d/1jmD6toYWBk6SwQDhBHL8kJVf0WeR495U/view",
+"acct": 0,
+"title": "Songwriting/cover #18",
+"caption": "writing a song a day (prolly not but i'll try), day 1. i'll be somewhere else",
+"tags": "#songaday #songwriting #guitar #newartist",
+"v": 4,
+"before": "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC"
+},
+{
 "drive": "https://drive.google.com/file/d/1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC/view",
 "acct": 0,
 "title": "Songwriting/cover #2",
@@ -67,8 +76,9 @@ window.CQ_SEED = [
 "drive": "https://drive.google.com/file/d/1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG/view",
 "acct": 0,
 "title": "Songwriting/cover #10",
-"caption": "that's why i'm filling up my gas tank",
-"tags": "#songwriting #acousticguitar #originalmusic #newartist"
+"caption": "writing a song a day, day 1: that's why i'm filling up my gas tank",
+"tags": "#songwriting #acousticguitar #originalmusic #newartist",
+"was": "that's why i'm filling up my gas tank"
 },
 {
 "drive": "https://drive.google.com/file/d/1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA/view",
@@ -118,6 +128,22 @@ window.CQ_SEED = [
 "title": "Songwriting/cover #17",
 "caption": "why is it so hard to sing and play guitar at the same time",
 "tags": "#songwriting #guitar #musicianproblems #originalmusic"
+},
+{
+"drive": "https://drive.google.com/file/d/1Aexd-2CXRABgpnNxIUCYdxppPAbdZoIn/view",
+"acct": 0,
+"title": "Songwriting/cover #19",
+"caption": "where the snow rolls over those hills",
+"tags": "#piano #songwriting #originalmusic #newartist",
+"v": 4
+},
+{
+"drive": "https://drive.google.com/file/d/1eWk3JxBb7Dc6I1E03qHvtiG1W7WcBt7U/view",
+"acct": 0,
+"title": "Songwriting/cover #20",
+"caption": "work song by hozier. come and rest your bones with me",
+"tags": "#hozier #worksong #cover #singing",
+"v": 4
 },
 {
 "drive": "https://drive.google.com/file/d/1_g_qb9Bllf34hkldnmhCK7Jzoj8ayiCg/view",
@@ -590,6 +616,6 @@ window.CQ_SEED = [
 }
 ];
 // Drive IDs that have a non-black poster frame in posters/<id>.jpg
-window.CQ_POSTERS = ["1-2Pk-7aU4tfn1vY9YygwxwlrTcIB3Rcg", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "11-slDlUuZly-r4aJgiHCO7jYKULqUAZq", "13R15B8peZWuasphzihpdVhIGPlhWMDHa", "13V23KFRuoj518cgBXgVNiZ8JkUDD56mi", "14Ddh7vGZ6aPVSanA7fBV0nDvYE9SdPE5", "14IEusLINjs8sUbVp6T1hD9B0zgPw5IxL", "15ex2s31IglsJB8_bNDDVSn70Rw5ZbHfT", "16CgmJL-ksy9-w03ZvvJ1uFJWlrhcCsJO", "16VB8a-Et6hpLRgFAoUtQdZyZCl3i0BBx", "173uh8IzAWVnyIji3jaQMz7BrofHSuf1K", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT", "18QFnjcK9OxOdIT_iJE34ygMfMGBR8gLB", "19PGsEufF4MUDodQ215ggzA-4gU7fUYV6", "1AgA33GcYFcO3NKd8u9H_P6DFuL0nlPft", "1C4brluUcKIGcPwES_roRDswi4JcZtyvu", "1E1bhb5aBvKSvVurvliwiUc4YpNQ1ow7M", "1FqzwKbQGvPac1syosU7qtwDLEVkCUXnD", "1H4YfYBWtd74xOaiQsHfoqaZbtF9k8CRG", "1HON6gnE-CIk5I7hJGnxNAt4Acyn4a5o8", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1IOrRd3Ad73OHwz4_nWiBhAkmISNgQP_u", "1JFfjiLC5muSmkYxNnIz79-bUidRybRdG", "1JV5IbaYy5BOhS9TwyZZkuxlirvmV4lZ1", "1KJR1Ezg7J3oPpPausW9O8B837wTpmHoT", "1Knm_qWQXh5DnbUABBjKMmfxGQMVpdWvg", "1LifBz509yzTK0LuVUKbDMqKPZ7zjKvjN", "1M4r-EFZ2o0q8VUFl9O83muru-QGYJw8l", "1MScA-7qMK3Qre-53dX5RfP4OH8ZeTkUq", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1Q0PXDlMGWpYaLfoneRIwRLbZEAbMWxo5", "1QLpGBTS71_T8FPKekA4I5lZDy7BMwT0g", "1QMNqqzObrHfnNcUrWOk2Uw7juzhwFbR7", "1QpX0PgxcGt8f90fHScOS0y401fsx0wN0", "1R81R7UAYmT6tK2VJc9OebuZpkgCA7Gp8", "1RwFfSSq-Vr2XBNOU3o7kx8vod9T5CeUD", "1SkbBR_jlH4BQ1FqdjbIvWlD68XuJYEvn", "1TkaXqqeQJ-Tuk4gHJDCnXG_B1hBLCsHD", "1UJ_EmmMXG7zf2xPiyoQegjhmz1NScEgU", "1ViTblaLuvRItjOA1xoLN7V2rQjdocywX", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS", "1Ww7y0IC_PVRhns5cvRP0fienHHXRLzOS", "1XsrdH2LUnlW1S83JIwtqhJZ_k59CLCZq", "1Ykltc_WJVKnbvuf1fLiTDYx9dgKkjLZK", "1_aPi7IPq0yC5knpbd7XEgpoDJdzV9ziF", "1_g_qb9Bllf34hkldnmhCK7Jzoj8ayiCg", "1bJxrm5mC9iwA2q6xG5D_VbJ7Ut3YupA2", "1d06ZRCFATPO0zjMr08A0bhKa1vthkhqu", "1hy2z-zoy2XvGayaDLT-Q4ubQ6aqZhd4T", "1l0rTpuCe50OHAkmdGveZDX2sPKKB_37K", "1lfQSa5F-z1etmslxNvJoZogHbVY2HGNi", "1luRLcmfkqMZjbGcJPx0Dr8G5NIcdogfs", "1oPPqx9G8MZGnTYdmUa79R2DHDz5FNgpg", "1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1ol1__p-iUlgF4mAP3uhJES7vUAYizY5p", "1qqnJDkj8JhXHAFrsCGhHhlJB9SvhqRCi", "1rVZ48SVtPe6ZCBUGf6nYews72bUqv60F", "1rtb8Hlb0C7vNZIM9GEuNPMpCA1Yg3tfv", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "1sLfzou0maRVZm5VrZ3D4Dj0N8DI8kyD9", "1wJs8xa8eXFDznGHjH60dUzQZbnFy--0G", "1wose-0j7BaRC51CGqalEozGVMr1LGYit", "1xBZXiw4AqKkgwE0tDqn0Afb6Yngdea94", "1yd5ASFzLMNuKi7IuMAw9AH_Plfodj5Pn", "1yzjv2UtIvjR3wgY7Nf6kxsoBH6acdFaa"];
+window.CQ_POSTERS = ["1-2Pk-7aU4tfn1vY9YygwxwlrTcIB3Rcg", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "11-slDlUuZly-r4aJgiHCO7jYKULqUAZq", "13R15B8peZWuasphzihpdVhIGPlhWMDHa", "13V23KFRuoj518cgBXgVNiZ8JkUDD56mi", "14Ddh7vGZ6aPVSanA7fBV0nDvYE9SdPE5", "14IEusLINjs8sUbVp6T1hD9B0zgPw5IxL", "15ex2s31IglsJB8_bNDDVSn70Rw5ZbHfT", "16CgmJL-ksy9-w03ZvvJ1uFJWlrhcCsJO", "16VB8a-Et6hpLRgFAoUtQdZyZCl3i0BBx", "173uh8IzAWVnyIji3jaQMz7BrofHSuf1K", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT", "18QFnjcK9OxOdIT_iJE34ygMfMGBR8gLB", "19PGsEufF4MUDodQ215ggzA-4gU7fUYV6", "1Aexd-2CXRABgpnNxIUCYdxppPAbdZoIn", "1AgA33GcYFcO3NKd8u9H_P6DFuL0nlPft", "1C4brluUcKIGcPwES_roRDswi4JcZtyvu", "1E1bhb5aBvKSvVurvliwiUc4YpNQ1ow7M", "1FqzwKbQGvPac1syosU7qtwDLEVkCUXnD", "1H4YfYBWtd74xOaiQsHfoqaZbtF9k8CRG", "1HON6gnE-CIk5I7hJGnxNAt4Acyn4a5o8", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1IOrRd3Ad73OHwz4_nWiBhAkmISNgQP_u", "1JFfjiLC5muSmkYxNnIz79-bUidRybRdG", "1JV5IbaYy5BOhS9TwyZZkuxlirvmV4lZ1", "1KJR1Ezg7J3oPpPausW9O8B837wTpmHoT", "1Knm_qWQXh5DnbUABBjKMmfxGQMVpdWvg", "1LifBz509yzTK0LuVUKbDMqKPZ7zjKvjN", "1M4r-EFZ2o0q8VUFl9O83muru-QGYJw8l", "1MScA-7qMK3Qre-53dX5RfP4OH8ZeTkUq", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1Q0PXDlMGWpYaLfoneRIwRLbZEAbMWxo5", "1QLpGBTS71_T8FPKekA4I5lZDy7BMwT0g", "1QMNqqzObrHfnNcUrWOk2Uw7juzhwFbR7", "1QpX0PgxcGt8f90fHScOS0y401fsx0wN0", "1R81R7UAYmT6tK2VJc9OebuZpkgCA7Gp8", "1RwFfSSq-Vr2XBNOU3o7kx8vod9T5CeUD", "1SkbBR_jlH4BQ1FqdjbIvWlD68XuJYEvn", "1TkaXqqeQJ-Tuk4gHJDCnXG_B1hBLCsHD", "1UJ_EmmMXG7zf2xPiyoQegjhmz1NScEgU", "1ViTblaLuvRItjOA1xoLN7V2rQjdocywX", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS", "1Ww7y0IC_PVRhns5cvRP0fienHHXRLzOS", "1XsrdH2LUnlW1S83JIwtqhJZ_k59CLCZq", "1Ykltc_WJVKnbvuf1fLiTDYx9dgKkjLZK", "1_aPi7IPq0yC5knpbd7XEgpoDJdzV9ziF", "1_g_qb9Bllf34hkldnmhCK7Jzoj8ayiCg", "1bJxrm5mC9iwA2q6xG5D_VbJ7Ut3YupA2", "1d06ZRCFATPO0zjMr08A0bhKa1vthkhqu", "1eWk3JxBb7Dc6I1E03qHvtiG1W7WcBt7U", "1hy2z-zoy2XvGayaDLT-Q4ubQ6aqZhd4T", "1jmD6toYWBk6SwQDhBHL8kJVf0WeR495U", "1l0rTpuCe50OHAkmdGveZDX2sPKKB_37K", "1lfQSa5F-z1etmslxNvJoZogHbVY2HGNi", "1luRLcmfkqMZjbGcJPx0Dr8G5NIcdogfs", "1oPPqx9G8MZGnTYdmUa79R2DHDz5FNgpg", "1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1ol1__p-iUlgF4mAP3uhJES7vUAYizY5p", "1qqnJDkj8JhXHAFrsCGhHhlJB9SvhqRCi", "1rVZ48SVtPe6ZCBUGf6nYews72bUqv60F", "1rtb8Hlb0C7vNZIM9GEuNPMpCA1Yg3tfv", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "1sLfzou0maRVZm5VrZ3D4Dj0N8DI8kyD9", "1wJs8xa8eXFDznGHjH60dUzQZbnFy--0G", "1wose-0j7BaRC51CGqalEozGVMr1LGYit", "1xBZXiw4AqKkgwE0tDqn0Afb6Yngdea94", "1yd5ASFzLMNuKi7IuMAw9AH_Plfodj5Pn", "1yzjv2UtIvjR3wgY7Nf6kxsoBH6acdFaa"];
 // "Day N" series on iamsonnywright, each list in day order, so the queue posts them in order.
-window.CQ_SERIES = [["1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS"], ["1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT"]];
+window.CQ_SERIES = [["1jmD6toYWBk6SwQDhBHL8kJVf0WeR495U", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS"], ["1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT"]];

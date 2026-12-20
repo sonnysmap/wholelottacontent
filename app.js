@@ -393,7 +393,7 @@ function start(s) {
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => {
-    if (!snap.fromCache) { seedState.meta = true; seedState.done = snap.docs.some(d => d.id === 'seed' && (d.data().v || 0) >= SEED_V); }
+    if (!snap.fromCache) { seedState.meta = true; const sd = snap.docs.find(d => d.id === 'seed'); seedState.v = sd ? (sd.data().v || 1) : 0; seedState.done = seedState.v >= SEED_V; }
     snap.docs.forEach(d => { if (d.id === 'accounts') { const l = d.data().list || []; accts = DEFAULT_ACCTS.map((x, i) => { const y = {...x, ...(l[i] || {})}; if (/^Account \d$/.test(y.name || '')) { y.name = x.name; if (!y.handle) y.handle = x.handle; } return y; }); } });
     maybeSeed();
     softRender();
@@ -402,36 +402,39 @@ function start(s) {
 }
 
 // Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
-const SEED_V = 3, seedState = {posts: false, meta: false, done: false};
+const SEED_V = 4, seedState = {posts: false, meta: false, done: false, v: 0};
 function maybeSeed() {
   if (!seedState.posts || !seedState.meta || seedState.done || !window.CQ_SEED) return;
   seedState.done = true;
+  const SEED = window.CQ_SEED, SERIES = window.CQ_SERIES || [];
+  const save = (p, ch) => { ch.updated = Date.now(); posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); };
+  const byDrive = new Map(); posts.forEach(p => { const d = driveId(p.drive); if (d) byDrive.set(d + '|' + p.acct, p); });
   const have = new Set([...posts.values()].map(p => driveId(p.drive)).filter(Boolean));
   const ord = {}; IDX.forEach(a => ord[a] = nextOrder(a));
-  let n = 0;
-  // v2: fill in drafted captions on videos already loaded, without touching anything you've written.
-  const byDrive = new Map(); posts.forEach(p => { const d = driveId(p.drive); if (d) byDrive.set(d + '|' + p.acct, p); });
-  let filled = 0;
-  window.CQ_SEED.forEach(x => { const p = byDrive.get(driveId(x.drive) + '|' + x.acct); if (!p || p.caption || !x.caption) return;
-    const ch = {caption: x.caption, tags: p.tags ? p.tags : normTags(x.tags), updated: Date.now()};
-    posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); filled++; });
-  // v3: put each "Day N" series in day order, keeping the queue slots they already hold.
-  let moved = 0;
-  (window.CQ_SERIES || []).forEach(ids => {
+  let n = 0, filled = 0, moved = 0;
+  // Add videos from the Drive folder that aren't in a queue yet. After the first load, only ones newer than
+  // the last load, so a video you deleted doesn't come back. "before" slots a video in ahead of another one.
+  SEED.forEach(x => { const d = driveId(x.drive); if (have.has(d) || (seedState.v && (x.v || 1) <= seedState.v)) return; have.add(d);
+    const t = x.before && [...posts.values()].find(p => !p.posted && driveId(p.drive) === x.before);
+    const p = {id: uid(), acct: x.acct, drive: x.drive, title: x.title || '', caption: x.caption || '', tags: normTags(x.tags), posted: null, order: t ? t.order - 0.5 : ord[x.acct]++, created: Date.now()};
+    posts.set(p.id, {...p, updated: Date.now()}); w(store.set(COL.posts + '/' + p.id, clean({...p, updated: Date.now()}))); n++; });
+  // Fill in drafted captions on videos already loaded, without touching anything you've written.
+  SEED.forEach(x => { const p = byDrive.get(driveId(x.drive) + '|' + x.acct); if (!p || !x.caption) return;
+    if (!p.caption) { save(p, {caption: x.caption, tags: p.tags ? p.tags : normTags(x.tags)}); filled++; }
+    else if (x.was && p.caption === x.was && p.caption !== x.caption) { save(p, {caption: x.caption}); filled++; } });
+  // Put each "Day N" series in day order, keeping the queue slots they already hold.
+  SERIES.forEach(ids => {
     const ps = ids.map(d => [...posts.values()].find(p => !p.posted && driveId(p.drive) === d)).filter(Boolean);
     const slots = ps.map(p => p.order).sort((a, b) => a - b);
-    ps.forEach((p, i) => { if (p.order !== slots[i]) { const ch = {order: slots[i], updated: Date.now()}; posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); moved++; } });
+    ps.forEach((p, i) => { if (p.order !== slots[i]) { save(p, {order: slots[i]}); moved++; } });
   });
   // ...and don't open a queue with one of them: bring the first non-series video to the front.
-  const inSeries = new Set([].concat(...(window.CQ_SERIES || [])));
+  const inSeries = new Set([].concat(...SERIES));
   IDX.forEach(a => { const q = queueOf(a); if (!q.length || !inSeries.has(driveId(q[0].drive))) return;
     const f = q.find(p => !inSeries.has(driveId(p.drive))); if (!f) return;
-    const ch = {order: q[0].order - 1, updated: Date.now()}; posts.set(f.id, {...f, ...ch}); w(store.update(COL.posts + '/' + f.id, ch)); moved++; });
-  window.CQ_SEED.forEach(x => { if (have.has(driveId(x.drive))) return; have.add(driveId(x.drive));
-    const p = {id: uid(), acct: x.acct, drive: x.drive, title: x.title || '', caption: x.caption || '', tags: normTags(x.tags), posted: null, order: ord[x.acct]++, created: Date.now()};
-    posts.set(p.id, {...p, updated: Date.now()}); w(store.set(COL.posts + '/' + p.id, clean({...p, updated: Date.now()}))); n++; });
+    save(f, {order: q[0].order - 1}); moved++; });
   w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n, filled, moved}));
-  if (n || filled || moved) { flash(n ? `Loaded ${n} videos from your Drive folder` : filled ? `Added drafted captions to ${filled} videos` : 'Put your Day videos in order'); render(); }
+  if (n || filled || moved) { flash(n ? `Loaded ${n} new video${n > 1 ? 's' : ''} from your Drive folder` : filled ? `Added drafted captions to ${filled} videos` : 'Put your Day videos in order'); render(); }
 }
 
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());
