@@ -10,6 +10,7 @@ const GV = 'v24.0';
 const REPO = 'sonnysmap/wholelottacontent';
 const LINKS = {
   meta: 'https://developers.facebook.com/apps/',
+  register: 'https://developers.facebook.com/async/registration/',
   sa: 'https://console.firebase.google.com/project/themap-b9c29/settings/serviceaccounts/adminsdk',
   secret: `https://github.com/${REPO}/settings/secrets/actions/new`,
   actions: `https://github.com/${REPO}/actions/workflows/ig-autopost.yml`,
@@ -440,7 +441,8 @@ function setup() {
     A.openSheet(`<div class="row"><h2 class="grow" style="margin:0">Connect Instagram</h2><button class="icon" data-act="close">✕</button></div>
     <p class="small muted">One-time setup, about 15 minutes. Do it on your laptop: the Meta and Firebase pages are easier there.</p>
     ${step(1, has, 'Make the new account a Creator account', `<p class="small">In Instagram: Profile → ☰ → <i>Account type and tools</i> → <i>Switch to professional account</i> → pick <b>Creator</b>. It's free and changes nothing people see, apart from a category label you can hide.</p>`)}
-    ${step(2, has, 'Create a Meta developer app', `<p class="small">Open <a class="link" href="${LINKS.meta}" target="_blank" rel="noopener">developers.facebook.com/apps</a> (log in with Facebook, or make a developer account) → <b>Create app</b> → name it "wholelottacontent" → use case <b>Manage messaging & content on Instagram</b> → skip the business portfolio → Create. It stays in development mode, which is all you need to post to your own account.</p>`)}
+    ${step(2, has, 'Create a Meta developer app', `<p class="small">First sign up as a Meta developer: open <a class="link" href="${LINKS.register}" target="_blank" rel="noopener">Meta for Developers</a> → <b>Get Started</b> (top right) → log in with Facebook and finish the short sign-up (it may ask to verify your phone or email). If a link just shows Meta's "Social technologies" home page, it means this step isn't done yet.</p>
+      <p class="small">Then open <a class="link" href="${LINKS.meta}" target="_blank" rel="noopener">My Apps</a> → <b>Create app</b> → name it "wholelottacontent" → use case <b>Manage messaging & content on Instagram</b> → skip the business portfolio → Create. It stays in development mode, which is all you need to post to your own account.</p>`)}
     ${step(3, has, 'Make a token for your IG account', `<p class="small">In the app: <b>Instagram</b> → <b>API setup with Instagram login</b> → under <i>Generate access tokens</i> press <b>Add account</b> and sign in to the new IG account. Then press <b>Generate token</b>, tick the box and copy the long code.</p>
       <p class="small muted">If it says the account isn't a tester: <i>App roles → Roles → Add people → Instagram Tester</i>, add the username, then accept the invite on instagram.com → Settings → <i>Apps and websites</i> → <i>Tester invites</i>.</p>
       <form id="tokf"><input type="password" name="t" placeholder="Paste the token here" autocomplete="off" value=""><button class="btn sm hot" style="margin-top:8px">${has ? 'Replace token' : 'Save token'}</button><p class="small" id="tokmsg">${has ? `✓ Token saved${cfg.username ? ' for @' + e_(cfg.username) : ''} ${ago(cfg.tokenSetAt)}` : ''}</p></form>`)}
