@@ -189,6 +189,8 @@ function tips() {
   const d7 = followerDelta(7);
   if (d7 != null && d7 < 0) out.push({k: 'FOLLOWS', t: 'Lost followers this week', b: `${d7} in the last 7 days. Check whether something off-brand went out, or the posts got repetitive.`});
   else if (d7 != null && d7 > 0 && R.length >= 5) out.push({k: 'FOLLOWS', t: `+${d7} followers this week`, b: `About ${(d7 / Math.min(7, R.length)).toFixed(1)} per post. Keep the daily rhythm going.`});
+  const trials = R.filter(r => r.it && r.it.trial).length;
+  if (trials) out.push({k: 'TRIALS', t: `${trials} of these were Trial Reels`, b: 'Trials only reach non-followers at first, so their likes and comments come from strangers. A trial with good views and shares is a sign to post more like it to everyone.'});
   if (!out.length) out.push({k: 'STEADY', t: 'Nothing stands out yet', b: 'Your Reels are performing about the same. Try something different this week (a new format, a different time) so there\'s something to compare.'});
   return out;
 }
@@ -243,7 +245,7 @@ function vAir(m) {
   const recent = posted().slice(0, 3);
   if (recent.length) {
     const byId = new Map((stats.media || []).map(r => [r.id, r]));
-    h += `<h2>Last on air</h2><div class="devices arch">${recent.map((x, i) => { const r = byId.get(x.mediaId); return `<div class="cell"><button class="devbtn" data-act="${r ? 'ig-reel' : 'ig-edit'}" data-id="${r ? r.id : x.id}" aria-label="${e_(x.title)}">${W().device({drive: x.drive}, i, 0)}</button><div class="cap">${e_(x.title || capText(x.caption).slice(0, 40))}<br><span class="muted">${W().shortDate(x.postedAt)}${r && r.m && r.m.views != null ? ' · ' + fmt(r.m.views) + ' views' : ''}</span></div></div>`; }).join('')}</div>`;
+    h += `<h2>Last on air</h2><div class="devices arch">${recent.map((x, i) => { const r = byId.get(x.mediaId); return `<div class="cell"><button class="devbtn" data-act="${r ? 'ig-reel' : 'ig-edit'}" data-id="${r ? r.id : x.id}" aria-label="${e_(x.title)}">${W().device({drive: x.drive}, i, 0)}</button><div class="cap">${e_(x.title || capText(x.caption).slice(0, 40))}<br><span class="muted">${x.trial ? 'Trial · ' : ''}${W().shortDate(x.postedAt)}${r && r.m && r.m.views != null ? ' · ' + fmt(r.m.views) + ' views' : ''}</span></div></div>`; }).join('')}</div>`;
   }
   if (last && last.permalink) h += `<p class="hint small"><a class="link" href="${e_(last.permalink)}" target="_blank" rel="noopener">Open the latest Reel on Instagram ↗</a></p>`;
   m.innerHTML = h;
@@ -272,7 +274,7 @@ function igCard(it) {
   ${id ? `<div class="vbtns"><a class="btn sm plain" href="${A.viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a><button class="btn sm plain" data-act="ig-edit" data-id="${it.id}">Edit caption</button></div>` : `<p class="warn small">No Drive link yet</p>`}
   <div class="field${it.caption ? '' : ' missing'}"><div class="lab">CAPTION</div>${it.caption ? e_(it.caption) : 'No caption yet'}</div>
   <div class="field tags${it.tags ? '' : ' missing'}"><div class="lab">HASHTAGS <span>${tagCount(it.tags)}</span></div>${it.tags ? e_(it.tags) : 'No hashtags'}</div>
-  <p class="small" style="margin:0">Auto-post: ${e_((nextPost() || {long: 'starts once Instagram is connected'}).long)}.</p>
+  <p class="small" style="margin:0">${cfg.trial !== false ? '<b>Trial Reel</b> · ' : ''}Auto-post: ${e_((nextPost() || {long: 'starts once Instagram is connected'}).long)}.</p>
   </div>`;
 }
 function qCell(it, i, n) {
@@ -429,7 +431,7 @@ function archive() {
   sheetFn = null;
   const P = posted(), byId = new Map((stats.media || []).map(r => [r.id, r])), S = [...items.values()].filter(x => x.status === 'skipped');
   W().openSheet(`<div class="row"><h2 class="grow">Posted to Instagram</h2><button class="icon" data-act="close">✕</button></div>
-  ${P.length ? `<div class="board">${P.map(x => { const r = byId.get(x.mediaId); return `<button class="brow" data-act="${r ? 'ig-reel' : 'ig-edit'}" data-id="${r ? e_(r.id) : x.id}">${x.thumb || (r && r.thumb) ? `<img alt="" src="${e_(x.thumb || r.thumb)}" loading="lazy">` : '<i class="nothumb"></i>'}<span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b><span class="s">${W().shortDate(x.postedAt)} · ${srcTag(x)}</span></span><span class="v">${r && r.m ? fmt(r.m.views) : '—'}<small>views</small></span></button>`; }).join('')}</div>` : '<p class="empty">Nothing posted yet</p>'}
+  ${P.length ? `<div class="board">${P.map(x => { const r = byId.get(x.mediaId); return `<button class="brow" data-act="${r ? 'ig-reel' : 'ig-edit'}" data-id="${r ? e_(r.id) : x.id}">${x.thumb || (r && r.thumb) ? `<img alt="" src="${e_(x.thumb || r.thumb)}" loading="lazy">` : '<i class="nothumb"></i>'}<span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b><span class="s">${W().shortDate(x.postedAt)} · ${srcTag(x)}${x.trial ? ' <span class="src trial">TRIAL</span>' : ''}</span></span><span class="v">${r && r.m ? fmt(r.m.views) : '—'}<small>views</small></span></button>`; }).join('')}</div>` : '<p class="empty">Nothing posted yet</p>'}
   ${S.length ? `<h2>Skipped</h2><div class="board">${S.map(x => `<div class="brow static"><span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b></span><button class="copy" data-act="ig-retry" data-id="${x.id}">BACK TO QUEUE</button></div>`).join('')}</div>` : ''}`);
 }
 
@@ -475,6 +477,12 @@ function menu() {
     <h2>Schedule</h2><div class="box"><form id="timef" class="row"><span class="grow">Post one Reel a day around</span><input type="time" name="time" value="${e_(cfg.time || '18:00')}" style="max-width:140px"><button class="btn sm">Save</button></form>
     <p class="small muted" style="margin:8px 0">${e_(tz())}. GitHub runs the job hourly, so it goes out within the hour after.</p>
     <button class="btn sm ${cfg.paused ? 'hot' : 'plain'}" data-act="ig-pause">${cfg.paused ? 'Resume auto-posting' : 'Pause auto-posting'}</button></div>
+    <h2>Trial Reels</h2><div class="box">
+    <label class="check"><input type="checkbox" data-igset="trial" ${cfg.trial !== false ? 'checked' : ''}> Post as Trial Reels</label>
+    <p class="small muted" style="margin:6px 0 10px">A Trial Reel is shown to people who don't follow you first, not your followers, so you can see how it does with strangers. It doesn't appear on your profile grid unless it graduates (becomes a normal Reel).</p>
+    <label class="f">When a trial goes well</label><select data-igset="trialMode"><option value="SS_PERFORMANCE" ${cfg.trialMode !== 'MANUAL' ? 'selected' : ''}>Instagram graduates it by itself</option><option value="MANUAL" ${cfg.trialMode === 'MANUAL' ? 'selected' : ''}>I'll decide in the Instagram app</option></select>
+    <label class="f">If the account can't do trials yet</label><select data-igset="trialFallback"><option value="normal" ${cfg.trialFallback !== 'wait' ? 'selected' : ''}>Post as a normal Reel</option><option value="wait" ${cfg.trialFallback === 'wait' ? 'selected' : ''}>Don't post, wait until it can</option></select>
+    <p class="small muted" style="margin:8px 0 0">Instagram only offers trials to public professional accounts, usually with about 200+ followers, so a brand-new account may not qualify yet.</p></div>
     <h2>Archive</h2><button class="item" data-act="ig-archive"><div class="t">Posted to Instagram (${posted().length})</div><div class="s">Plus anything you skipped</div></button>
     <h2>The job</h2><p class="small muted">It lives in the repo at <code>ig/job.mjs</code> and runs from <a class="link" href="${LINKS.actions}" target="_blank" rel="noopener">GitHub Actions</a>. It downloads the video from Drive, checks it fits Reels (3s to 15min, ideally vertical), uploads it straight to Instagram and posts it.</p>
     <button class="btn sm plain" data-act="app-menu" style="margin-top:12px">App settings (login, lock, backup)</button>`, el => wireForms(el));
@@ -525,5 +533,8 @@ function summary() {
   return {sub: connected() ? `Instagram · ${handle()} · ${n} queued` : `Instagram · not connected yet · ${n} queued`};
 }
 
+document.addEventListener('change', ev => { const t = ev.target; if (!t.dataset || !t.dataset.igset) return;
+  const k = t.dataset.igset, v = t.type === 'checkbox' ? t.checked : t.value; saveCfg({[k]: v});
+  W().flash(k === 'trial' ? (v ? 'New posts go out as Trial Reels' : 'New posts go out as normal Reels') : 'Saved'); });
 window.IGHUB = {onSnap, render, go, act, menu, sheetRefresh, itemFor, statusWord, summary};
 })();

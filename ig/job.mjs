@@ -128,14 +128,14 @@ async function maybePost(root, cfg, token, igId, notes) {
 
   // Try up to two videos: if the first one has a problem of its own (bad file, not shared), the next one goes out instead.
   for (const it of queue.slice(0, 2)) {
-    const r = await postOne(root, it, token, igId);
+    const r = await postOne(root, it, token, igId, cfg);
     if (r === 'posted') { notes.push('posted a Reel'); return true; }
     if (r === 'stop') return false;
   }
   return false;
 }
 
-async function postOne(root, it, token, igId) {
+async function postOne(root, it, token, igId, cfgNow = {}) {
   const id = driveId(it.drive), started = Date.now();
   const fail = async (e, item = true) => {
     const x = e instanceof Error ? explain(e) : e;
@@ -172,7 +172,20 @@ async function postOne(root, it, token, igId) {
 
     // Create the Reel container and upload the file straight to Instagram (no public link needed).
     const caption = buildCaption(it.caption, it.tags);
-    const c = await g('POST', `/${igId}/media`, {media_type: 'REELS', upload_type: 'resumable', caption, share_to_feed: true}, token);
+    // Trial Reels (on by default) go to non-followers first. If the account can't do trials yet, either post normally or wait.
+    const base = {media_type: 'REELS', upload_type: 'resumable', caption, share_to_feed: true};
+    let c, trial = cfgNow.trial !== false;
+    if (trial) {
+      try { c = await g('POST', `/${igId}/media`, {...base, share_to_feed: null, trial_params: JSON.stringify({graduation_strategy: cfgNow.trialMode === 'MANUAL' ? 'MANUAL' : 'SS_PERFORMANCE'})}, token); }
+      catch (e) {
+        if (explain(e).systemic) throw e;
+        console.log('Trial not accepted:', e.code || '', e.sub || '', e.message);
+        if (cfgNow.trialFallback === 'wait') return fail({msg: 'Instagram won\'t take Trial Reels from this account yet (' + e.message + ').', fix: 'Trial Reels need a public professional account, usually with some followers. Switch "If trials aren\'t available" to "post normally" in IG HUB ⋯, or wait.', systemic: true});
+        await log(root, 'warn', 'Instagram won\'t take Trial Reels from this account yet, so this one went out as a normal Reel.', {fix: 'Normal once the account qualifies (public, professional, usually 200+ followers). Change this in IG HUB ⋯ → Trial Reels.', item: it.ref.id});
+        trial = false;
+      }
+    }
+    if (!c) c = await g('POST', `/${igId}/media`, base, token);
     const up = await fetch(c.uri || `https://rupload.facebook.com/ig-api-upload/${GV}/${c.id}`, {method: 'POST', headers: {Authorization: 'OAuth ' + token, offset: '0', file_size: String(size)}, body: readFileSync(file)});
     const uj = await up.json().catch(() => ({}));
     if (!up.ok || uj.success === false) throw new IgError(uj.debug_info ? {message: uj.debug_info.message, code: 'UPLOAD'} : {message: 'Upload to Instagram failed (HTTP ' + up.status + ')', code: 'UPLOAD'});
@@ -189,8 +202,8 @@ async function postOne(root, it, token, igId) {
 
     const pub = await g('POST', `/${igId}/media_publish`, {creation_id: c.id}, token);
     const info = await g('GET', '/' + pub.id, {fields: 'permalink,timestamp,thumbnail_url'}, token).catch(() => ({}));
-    await it.ref.update({status: 'posted', postedAt: Date.now(), mediaId: pub.id, permalink: info.permalink || null, thumb: info.thumbnail_url || null, err: FieldValue.delete()});
-    await log(root, 'ok', `Posted "${(it.title || it.caption || 'a video').slice(0, 40)}" as a Reel.`, {item: it.ref.id, link: info.permalink || null});
+    await it.ref.update({status: 'posted', trial, postedAt: Date.now(), mediaId: pub.id, permalink: info.permalink || null, thumb: info.thumbnail_url || null, err: FieldValue.delete()});
+    await log(root, 'ok', `Posted "${(it.title || it.caption || 'a video').slice(0, 40)}" as a ${trial ? 'Trial Reel' : 'Reel'}.`, {item: it.ref.id, link: info.permalink || null});
     console.log('Posted', pub.id);
     return 'posted';
   } catch (e) {

@@ -370,3 +370,5 @@ body.ig .copy{color:#ff8fb5}
 .reel-top{display:flex;gap:12px;align-items:flex-start;margin-top:10px}
 .reel-top img{width:90px;aspect-ratio:9/16;object-fit:cover;border-radius:6px}
 .proj.ig .head b{color:#8e1650}
+.src.trial{background:var(--ig);color:#fff}
+.box select{margin-bottom:2px}
