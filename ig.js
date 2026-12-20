@@ -274,6 +274,7 @@ function igCard(it) {
   ${id ? `<div class="vbtns"><a class="btn sm plain" href="${A.viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a><button class="btn sm plain" data-act="ig-edit" data-id="${it.id}">Edit caption</button></div>` : `<p class="warn small">No Drive link yet</p>`}
   <div class="field${it.caption ? '' : ' missing'}"><div class="lab">CAPTION</div>${it.caption ? e_(it.caption) : 'No caption yet'}</div>
   <div class="field tags${it.tags ? '' : ' missing'}"><div class="lab">HASHTAGS <span>${tagCount(it.tags)}</span></div>${it.tags ? e_(it.tags) : 'No hashtags'}</div>
+  <button class="btn wide hot" data-act="ig-manual" data-id="${it.id}" style="margin:4px 0 10px">Post to Instagram</button>
   <p class="small" style="margin:0">${cfg.trial !== false ? '<b>Trial Reel</b> · ' : ''}Auto-post: ${e_((nextPost() || {long: 'starts once Instagram is connected'}).long)}.</p>
   </div>`;
 }
@@ -385,6 +386,7 @@ function editItem(id) {
   ${id && A.driveId(it.drive) ? `<div class="pv">${igScreen(it, {play: true, state: it.status === 'posted' ? 'posted' : it.status === 'failed' ? 'failed' : ''})}</div>` : ''}
   ${id ? `<p class="small center">${srcTag(it)} · ${e_(statusWord(it))}${it.probe && it.probe.dur ? ` · ${it.probe.dur}s · ${it.probe.w}×${it.probe.h}` : ''}</p>` : ''}
   ${it.err && it.status === 'failed' ? `<div class="prob err"><div class="grow"><b>${e_(it.err.msg)}</b>${it.err.fix ? `<p class="small fix">→ ${e_(it.err.fix)}</p>` : ''}</div></div>` : ''}
+  ${id && it.status !== 'posted' ? `<button type="button" class="btn hot wide" data-act="ig-manual" data-id="${id}" style="margin:8px 0">Post to Instagram</button>` : ''}
   ${it.permalink ? `<a class="btn sm plain wide" href="${e_(it.permalink)}" target="_blank" rel="noopener">Open on Instagram ↗</a>` : ''}
   <form id="igf">
   <label class="f">Google Drive video link</label><input type="text" name="drive" value="${e_(it.drive)}" placeholder="https://drive.google.com/file/d/…" autocomplete="off">
@@ -433,6 +435,18 @@ function archive() {
   W().openSheet(`<div class="row"><h2 class="grow">Posted to Instagram</h2><button class="icon" data-act="close">✕</button></div>
   ${P.length ? `<div class="board">${P.map(x => { const r = byId.get(x.mediaId); return `<button class="brow" data-act="${r ? 'ig-reel' : 'ig-edit'}" data-id="${r ? e_(r.id) : x.id}">${x.thumb || (r && r.thumb) ? `<img alt="" src="${e_(x.thumb || r.thumb)}" loading="lazy">` : '<i class="nothumb"></i>'}<span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b><span class="s">${W().shortDate(x.postedAt)} · ${srcTag(x)}${x.trial ? ' <span class="src trial">TRIAL</span>' : ''}</span></span><span class="v">${r && r.m ? fmt(r.m.views) : '—'}<small>views</small></span></button>`; }).join('')}</div>` : '<p class="empty">Nothing posted yet</p>'}
   ${S.length ? `<h2>Skipped</h2><div class="board">${S.map(x => `<div class="brow static"><span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b></span><button class="copy" data-act="ig-retry" data-id="${x.id}">BACK TO QUEUE</button></div>`).join('')}</div>` : ''}`);
+}
+
+// Posting by hand: Instagram can't take a caption from a link, so copy it, then open Instagram and paste.
+function manualSheet(id) {
+  sheetFn = null;
+  const A = W(), it = items.get(id); if (!it) return;
+  const did = A.driveId(it.drive), text = A.fullText(it);
+  A.openSheet(`<div class="row"><h2 class="grow" style="margin:0">Post to Instagram</h2><button class="icon" data-act="close">✕</button></div>
+  <p class="small muted">${e_(it.title || 'This video')}. Instagram doesn't let apps fill in the caption for you, so this copies it for you to paste.</p>
+  <div class="step"><span class="sn">1</span><div class="grow"><b>Get the video on this device</b>${did ? `<div class="row"><a class="btn sm" href="${A.dlUrl(did)}" target="_blank" rel="noopener">↓ Download</a><a class="btn sm plain" href="${A.viewUrl(did)}" target="_blank" rel="noopener">Open in Drive</a></div><p class="small muted" style="margin-top:6px">On iPhone: open it in the Drive app → ⋮ → Send a copy → Save video.</p>` : '<p class="warn small">No Drive link on this one yet.</p>'}</div></div>
+  <div class="step"><span class="sn">2</span><div class="grow"><b>Copy the caption and open Instagram</b><div class="field" style="background:#0d0d10;border-color:#3a3a42;color:var(--text)">${e_(text) || '<i>No caption</i>'}</div><button class="btn hot wide" data-act="ig-copy-open" data-id="${id}">Copy caption + open Instagram</button><p class="small muted" style="margin-top:6px">In Instagram: + → Reel → pick the video → paste into the caption box.${cfg.trial !== false ? ' To post it as a trial, turn on "Trial" on the share screen.' : ''}</p></div></div>
+  <div class="step"><span class="sn">3</span><div class="grow"><b>Done?</b><p class="small muted">Marking it posted moves it out of the queue and counts as today's post, so the auto-poster won't post again today.</p><button class="btn wide" data-act="ig-mark-posted" data-id="${id}">Mark as posted on Instagram</button></div></div>`);
 }
 
 /* ---------- setup + settings ---------- */
@@ -525,6 +539,13 @@ function act(a, t, ev) {
     case 'ig-post-now': saveCfg({postNow: Date.now()}); A.flash('Queued. It goes out on the next run, within the hour.'); break;
     case 'ig-stats-now': saveCfg({statsNow: Date.now()}); A.flash('Stats refresh on the next run, within the hour.'); break;
     case 'ig-archive': archive(); break;
+    case 'ig-manual': manualSheet(id); break;
+    case 'ig-copy-open': { const it = items.get(id); if (!it) break; const text = A.fullText(it);
+      const open = () => { window.open('https://www.instagram.com/', '_blank', 'noopener'); };
+      if (!text) { open(); break; }
+      navigator.clipboard.writeText(text).then(() => { A.flash('Caption copied. Paste it in Instagram.'); open(); }, () => { A.copyText(text, t); setTimeout(open, 400); });
+      break; }
+    case 'ig-mark-posted': patchItem(id, {status: 'posted', postedAt: Date.now(), manual: true, err: null}); A.closeSheet(); A.flash('Marked as posted. The auto-poster skips today.', () => patchItem(id, {status: 'queued', postedAt: null, manual: null})); break;
   }
 }
 
