@@ -12,7 +12,9 @@ const longDate = () => new Date().toLocaleDateString(undefined, {weekday:'long',
 const shortDate = ts => new Date(ts).toLocaleDateString(undefined, {month:'short', day:'numeric'});
 
 /* ---------- state ---------- */
-const DEFAULT_ACCTS = [0, 1, 2, 3].map(i => ({name: 'Account ' + (i + 1), handle: '', tags: ''}));
+// In follower order. Your main account isn't in here because it doesn't use these videos.
+const DEFAULT_ACCTS = ['iamsonnywright', 'sonnyevrywhr', 'sonnyisthesky'].map(n => ({name: n, handle: '@' + n, tags: ''}));
+const IDX = DEFAULT_ACCTS.map((_, i) => i), NA = IDX.length;
 const posts = new Map();
 let accts = DEFAULT_ACCTS.map(a => ({...a}));
 let store = null, view = 'today', loaded = false, showPosted = false;
@@ -112,7 +114,7 @@ function screen(p, a, opts = {}) {
   return `<div class="scr${id ? '' : ' green'}${opts.state === 'posted' ? ' off' : ''}" ${opts.play && id ? `data-act="play" data-id="${p.id}" role="button" aria-label="Play video"` : ''}>${id ? `<img alt="" loading="lazy" src="${thumbUrl(id)}" data-thumb>` : ''}${osd}<i class="lines"></i><i class="glare"></i></div>`;
 }
 function tv(a, inner) {
-  return `<div class="tv tv-${TV_STYLES[a % 4]}"><div class="bezel">${inner}</div><div class="side"><i class="knob"></i><i class="knob sm"></i><i class="grille"></i></div></div>`;
+  return `<div class="tv tv-${TV_STYLES[a % TV_STYLES.length]}"><div class="bezel">${inner}</div><div class="side"><i class="knob"></i><i class="knob sm"></i><i class="grille"></i></div></div>`;
 }
 function device(p, i, a) {
   const kind = DEVICES[i % DEVICES.length];
@@ -121,7 +123,7 @@ function device(p, i, a) {
 
 function tabs() {
   const items = [{v: 'today', html: '<span class="ch">TV</span><span class="lbl">Today</span>'}]
-    .concat([0, 1, 2, 3].map(i => ({v: 'a' + i, html: `<span class="ch">CH${i + 1}</span><span class="lbl">${esc(acctName(i))}</span>`})));
+    .concat(IDX.map(i => ({v: 'a' + i, html: `<span class="ch">CH${i + 1}</span><span class="lbl">${esc(acctName(i))}</span>`})));
   $('tabs').innerHTML = items.map(t => `<button data-go="${t.v}" class="${view === t.v ? 'on' : ''}">${t.html}</button>`).join('');
 }
 function go(v) { view = v; try { localStorage.setItem('cq-view', v); } catch (e) {} showPosted = false; render(); window.scrollTo(0, 0); }
@@ -161,16 +163,16 @@ function todayState(a) {
 }
 
 function vToday(m) {
-  const doneCount = [0, 1, 2, 3].filter(a => postedToday(a).length).length;
-  const total = [0, 1, 2, 3].reduce((n, a) => n + queueOf(a).length, 0);
+  const doneCount = IDX.filter(a => postedToday(a).length).length;
+  const total = IDX.reduce((n, a) => n + queueOf(a).length, 0);
   let html = `<div class="stack">`;
-  [0, 1, 2, 3].forEach(a => {
+  IDX.forEach(a => {
     const s = todayState(a);
     html += `<button class="tvbtn w${a}" data-act="channel" data-acct="${a}" aria-label="${esc(acctName(a))}: ${s.state === 'posted' ? 'posted today' : s.state === 'empty' ? 'nothing queued' : 'ready to post'}">${tv(a, screen(s.p, a, {state: s.state}))}</button>`;
   });
-  html += `<div class="vcr"><span class="led">${doneCount}/4 POSTED</span><span class="slot"></span><span class="led">${total} QUEUED</span></div></div>`;
+  html += `<div class="vcr"><span class="led">${doneCount}/${NA} POSTED</span><span class="slot"></span><span class="led">${total} QUEUED</span></div></div>`;
   html += `<p class="hint">${posts.size ? 'Tap a screen to post it' : 'Green screens fill up with your videos once you add them'}</p>`;
-  if (!posts.size) html += `<button class="btn wide hot" data-act="new" data-acct="0">Add your first post</button><p class="hint small">Name your four accounts in ⋯ first.</p>`;
+  if (!posts.size) html += `<button class="btn wide hot" data-act="new" data-acct="0">Add your first post</button><p class="hint small">Account names and default hashtags are in ⋯.</p>`;
   m.innerHTML = html;
 }
 // Tapping a TV on the home screen: that account's post for today.
@@ -228,7 +230,7 @@ function editPost(id, acct) {
   if (!p) return;
   openSheet(`<div class="row"><h2 class="grow" style="margin:0">${id ? 'Edit post' : 'New post'}</h2><button class="icon" data-act="close">✕</button></div>
   <form id="pf">
-  <label class="f">Account</label><select name="acct">${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.acct === i ? 'selected' : ''}>${esc(acctName(i))}</option>`).join('')}</select>
+  <label class="f">Account</label><select name="acct">${IDX.map(i => `<option value="${i}" ${p.acct === i ? 'selected' : ''}>${esc(acctName(i))}</option>`).join('')}</select>
   <label class="f">Google Drive video link</label><input type="text" name="drive" value="${esc(p.drive)}" placeholder="https://drive.google.com/file/d/…" autocomplete="off">
   <p class="small muted" id="dhint" style="margin:4px 0 0"></p>
   <label class="f">Label (only you see this)</label><input type="text" name="title" value="${esc(p.title)}" placeholder="e.g. Chorus snippet, studio clip">
@@ -256,7 +258,7 @@ function editPost(id, acct) {
 function bulkAdd(a) {
   openSheet(`<div class="row"><h2 class="grow" style="margin:0">Add several videos</h2><button class="icon" data-act="close">✕</button></div>
   <p class="small muted">Paste Drive links, one per line. Each becomes a post in the queue with this account's default hashtags. You can fill in the captions after.</p>
-  <select id="bAcct">${[0, 1, 2, 3].map(i => `<option value="${i}" ${a === i ? 'selected' : ''}>Into ${esc(acctName(i))}</option>`).join('')}</select>
+  <select id="bAcct">${IDX.map(i => `<option value="${i}" ${a === i ? 'selected' : ''}>Into ${esc(acctName(i))}</option>`).join('')}</select>
   <textarea id="bText" style="margin-top:8px;min-height:160px" placeholder="https://drive.google.com/file/d/…&#10;https://drive.google.com/file/d/…"></textarea>
   <button class="btn wide" style="margin-top:8px" data-act="bulk-do">Add to queue</button>`);
 }
@@ -277,7 +279,7 @@ function editAcct(a) {
   <label class="f">Default hashtags for new posts</label><textarea name="tags" style="min-height:60px" placeholder="#newmusic #fyp">${esc(A.tags)}</textarea>
   <button class="btn wide" style="margin-top:12px">Save</button></form>`, el => {
     const f = el.querySelector('#af');
-    f.addEventListener('submit', e => { e.preventDefault(); accts[a] = {name: f.name.value.trim() || 'Account ' + (a + 1), handle: f.handle.value.trim(), tags: normTags(f.tags.value)}; saveAccts(); closeSheet(); render(); flash('Saved'); });
+    f.addEventListener('submit', e => { e.preventDefault(); accts[a] = {name: f.name.value.trim() || DEFAULT_ACCTS[a].name, handle: f.handle.value.trim(), tags: normTags(f.tags.value)}; saveAccts(); closeSheet(); render(); flash('Saved'); });
   });
 }
 
@@ -288,7 +290,7 @@ function openMenu() {
   <div class="box"><b>${cloud ? 'Syncing as ' + esc(window.CQ_USER && window.CQ_USER.email || '') : 'Saved on this device only'}</b>
   <p class="small muted" style="margin:4px 0 8px">${cloud ? 'Captions and hashtags work offline and sync when you\'re back online. Downloading videos needs internet.' : 'Sign in with your MAP account to sync between your phone and laptop.'}</p>
   ${cloud ? '<button class="btn sm plain" data-act="signout">Sign out</button>' : (window.PBFB ? '<button class="btn sm" data-act="to-login">Sign in to sync</button>' : '')}</div>
-  <h2>Accounts</h2>${[0, 1, 2, 3].map(i => `<button class="item" data-act="acct-edit" data-acct="${i}" style="margin-bottom:6px"><div class="row"><span class="av a${i}">${esc(initial(i))}</span><div class="grow"><div class="t">${esc(acctName(i))}</div><div class="s">${esc(accts[i].handle || 'No handle')} · ${esc(accts[i].tags || 'no default hashtags')}</div></div></div></button>`).join('')}
+  <h2>Accounts</h2>${IDX.map(i => `<button class="item" data-act="acct-edit" data-acct="${i}" style="margin-bottom:6px"><div class="row"><span class="av a${i}">${esc(initial(i))}</span><div class="grow"><div class="t">${esc(acctName(i))}</div><div class="s">${esc(accts[i].handle || 'No handle')} · ${esc(accts[i].tags || 'no default hashtags')}</div></div></div></button>`).join('')}
   <h2>Downloading from Drive</h2><p class="small muted">The Download button works best when your videos folder in Drive is shared as "Anyone with the link can view". If it isn't, use Open in Drive and download from there. On iPhone, to get a video into Photos for TikTok, open it in the Drive app, tap ⋮ → Send a copy → Save video.</p>
   <h2>Backup</h2><button class="btn sm plain" data-act="export">Download everything (JSON)</button>
   ${window.CQ_RULES_BLOCKED ? rulesHelp() : ''}
@@ -362,7 +364,7 @@ function start(s) {
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => {
-    snap.docs.forEach(d => { if (d.id === 'accounts') { const l = d.data().list || []; accts = DEFAULT_ACCTS.map((x, i) => ({...x, ...(l[i] || {})})); } });
+    snap.docs.forEach(d => { if (d.id === 'accounts') { const l = d.data().list || []; accts = DEFAULT_ACCTS.map((x, i) => { const y = {...x, ...(l[i] || {})}; if (/^Account \d$/.test(y.name || '')) { y.name = x.name; if (!y.handle) y.handle = x.handle; } return y; }); } });
     softRender();
   }, () => {});
   setTimeout(() => { if (!loaded) { loaded = true; render(); } }, 6000);
