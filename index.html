@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Content Queue</title>
+<meta name="theme-color" content="#f6f1e7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Content Queue">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span>Content Queue</div>
+  <span id="sync" class="sync">Loading…</span>
+  <button id="menuBtn" class="icon" aria-label="Settings">⋯</button>
+</header>
+<main id="main"></main>
+<nav id="tabs" hidden></nav>
+<div id="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"><span id="tmsg"></span><button id="tundo">Undo</button></div>
+<script src="config.js"></script>
+<script src="vendor.js"></script>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if(navigator.serviceWorker.controller){let r=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r){r=1;location.reload()}})}}</script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+// Content Queue — one daily post per TikTok account: video link, caption, hashtags.
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => ymd(new Date());
+const dayOf = ts => ymd(new Date(ts));
+const longDate = () => new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
+const shortDate = ts => new Date(ts).toLocaleDateString(undefined, {month:'short', day:'numeric'});
+
+/* ---------- state ---------- */
+const DEFAULT_ACCTS = [0, 1, 2, 3].map(i => ({name: 'Account ' + (i + 1), handle: '', tags: ''}));
+const posts = new Map();
+let accts = DEFAULT_ACCTS.map(a => ({...a}));
+let store = null, view = 'today', loaded = false, showPosted = false;
+try { const v = localStorage.getItem('cq-view'); if (v) view = v; } catch (e) {}
+
+/* ---------- local store (no account / offline-only mode) ---------- */
+function localStore() {
+  const K = 'cq-local-v1';
+  let S = {}; try { S = JSON.parse(localStorage.getItem(K) || '{}'); } catch (e) {}
+  const L = {};
+  const persist = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { flash('This device is out of space'); } };
+  const snap = c => ({ docs: Object.entries(S[c] || {}).map(([id, d]) => ({ id, data: () => d })), fromCache: false });
+  const emit = c => (L[c] || []).forEach(cb => cb(snap(c)));
+  const split = p => { const i = p.indexOf('/'); return [p.slice(0, i), p.slice(i + 1)]; };
+  return {
+    local: true,
+    watch: (c, cb) => { (L[c] = L[c] || []).push(cb); setTimeout(() => cb(snap(c)), 0); return () => {}; },
+    set: async (p, d) => { const [c, id] = split(p); (S[c] = S[c] || {})[id] = JSON.parse(JSON.stringify(d)); persist(); emit(c); },
+    update: async (p, d) => { const [c, id] = split(p); S[c] = S[c] || {}; S[c][id] = {...(S[c][id] || {}), ...JSON.parse(JSON.stringify(d))}; persist(); emit(c); },
+    del: async p => { const [c, id] = split(p); if (S[c]) delete S[c][id]; persist(); emit(c); },
+  };
+}
+
+/* ---------- writes ---------- */
+const COL = {posts: 'cq_posts', meta: 'cq_meta'};
+function w(promise) { Promise.resolve(promise).catch(e => { console.error(e); flash(e && e.code === 'permission-denied' ? 'Sync blocked by Firebase rules (see ⋯ menu)' : 'Could not save. Try again.'); }); }
+const clean = o => { const r = {...o}; delete r.id; return r; };
+function savePost(p) { p = {...p, updated: Date.now()}; posts.set(p.id, p); w(store.set(COL.posts + '/' + p.id, clean(p))); render(); return p; }
+function patchPost(id, f) { const p = posts.get(id); if (!p) return; savePost({...p, ...f}); }
+function deletePost(id) {
+  const p = posts.get(id); if (!p) return;
+  posts.delete(id); w(store.del(COL.posts + '/' + id)); render();
+  flash('Deleted post', () => savePost(p));
+}
+function saveAccts() { w(store.set(COL.meta + '/accounts', {list: accts, updated: Date.now()})); }
+
+/* ---------- toast ---------- */
+let tt, undoFn;
+function flash(msg, undo) { $('tmsg').textContent = msg; undoFn = undo; $('tundo').style.display = undo ? '' : 'none'; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 5000); }
+$('tundo').addEventListener('click', () => { if (undoFn) undoFn(); undoFn = null; $('toast').classList.remove('on'); });
+
+/* ---------- Google Drive links ---------- */
+function driveId(url) {
+  const s = String(url || '').trim();
+  const m = s.match(/\/file\/d\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/) || s.match(/\/d\/([\w-]{10,})/);
+  if (m) return m[1];
+  return /^[\w-]{20,}$/.test(s) ? s : '';
+}
+const viewUrl = id => 'https://drive.google.com/file/d/' + id + '/view';
+const dlUrl = id => 'https://drive.google.com/uc?export=download&id=' + id;
+const thumbUrl = id => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w320';
+
+/* ---------- text helpers ---------- */
+function normTags(s) {
+  return String(s || '').split(/[\s,]+/).map(t => t.trim()).filter(Boolean).map(t => t[0] === '#' ? t : '#' + t)
+    .filter((t, i, a) => t.length > 1 && a.findIndex(x => x.toLowerCase() === t.toLowerCase()) === i).join(' ');
+}
+const fullText = p => [p.caption || '', p.tags || ''].map(s => s.trim()).filter(Boolean).join('\n\n');
+const acctName = i => (accts[i] || DEFAULT_ACCTS[i]).name || 'Account ' + (i + 1);
+const initial = i => (acctName(i).replace(/^@/, '').trim()[0] || String(i + 1)).toUpperCase();
+const queueOf = a => [...posts.values()].filter(p => p.acct === a && !p.posted).sort((x, y) => (x.order || 0) - (y.order || 0));
+const postedOf = a => [...posts.values()].filter(p => p.acct === a && p.posted).sort((x, y) => y.posted - x.posted);
+const postedToday = a => postedOf(a).filter(p => dayOf(p.posted) === today());
+const label = p => p.title || (p.caption || '').split('\n')[0].slice(0, 60) || 'Untitled post';
+
+async function copyText(text, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove();
+  }
+  if (!ok) { flash('Could not copy. Press and hold the text to copy it.'); return; }
+  if (btn) { const was = btn.textContent; btn.textContent = 'Copied ✓'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = was; btn.classList.remove('ok'); }, 1500); }
+  else flash('Copied');
+}
+
+/* ---------- sheet ---------- */
+function openSheet(html, after) { const s = $('sheet'), c = s.querySelector('.sheet-card'); c.innerHTML = html; s.hidden = false; c.scrollTop = 0; if (after) after(c); }
+function closeSheet() { $('sheet').hidden = true; }
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
+
+/* ---------- render ---------- */
+function tabs() {
+  const items = [{v: 'today', html: '<span>☀</span><span class="lbl">Today</span>'}]
+    .concat([0, 1, 2, 3].map(i => ({v: 'a' + i, html: `<span class="av a${i}">${esc(initial(i))}</span><span class="lbl">${esc(acctName(i))}</span>`})));
+  $('tabs').innerHTML = items.map(t => `<button data-go="${t.v}" class="${view === t.v ? 'on' : ''}">${t.html}</button>`).join('');
+}
+function go(v) { view = v; try { localStorage.setItem('cq-view', v); } catch (e) {} showPosted = false; render(); window.scrollTo(0, 0); }
+let rt;
+function softRender() { clearTimeout(rt); rt = setTimeout(() => { if ($('sheet').hidden && !document.activeElement.matches('input:not([type=checkbox]),textarea,select')) render(); }, 60); }
+function render() {
+  if (!store) return;
+  tabs();
+  const m = $('main');
+  if (!loaded) { m.innerHTML = '<p class="empty">Loading your queue…</p>'; return; }
+  if (view === 'today') vToday(m); else vAcct(m, +view.slice(1) || 0);
+}
+
+function videoBlock(p) {
+  const id = driveId(p.drive);
+  if (!id) return `<div class="vid"><div class="thumb">🎬</div><div class="grow"><span class="warn small">No video link yet</span><button class="btn sm plain" data-act="edit" data-id="${p.id}">Add Drive link</button></div></div>`;
+  return `<div class="vid"><a class="thumb" href="${viewUrl(id)}" target="_blank" rel="noopener"><img alt="" loading="lazy" src="${thumbUrl(id)}" data-thumb></a>
+  <div class="grow"><a class="btn sm" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl">⬇ Download video</a>
+  <a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div></div>`;
+}
+function postCard(p, opts = {}) {
+  const posted = !!p.posted;
+  return `<div class="post${posted ? ' done' : ''}">
+  <div class="head"><span class="av a${p.acct}">${esc(initial(p.acct))}</span><div class="grow"><b>${esc(acctName(p.acct))}</b><div class="small muted">${esc(label(p))}${opts.left != null ? ` · ${opts.left} in queue` : ''}</div></div>
+  <button class="icon" data-act="edit" data-id="${p.id}" aria-label="Edit">✎</button></div>
+  ${videoBlock(p)}
+  <div class="field${p.caption ? '' : ' missing'}"><div class="lab">Caption<button class="copy" data-act="copy" data-what="caption" data-id="${p.id}">Copy</button></div>${p.caption ? esc(p.caption) : 'No caption yet'}</div>
+  <div class="field tags${p.tags ? '' : ' missing'}"><div class="lab">Hashtags<button class="copy" data-act="copy" data-what="tags" data-id="${p.id}">Copy</button></div>${p.tags ? esc(p.tags) : 'No hashtags yet'}</div>
+  <button class="btn wide" data-act="copy" data-what="all" data-id="${p.id}">Copy caption + hashtags</button>
+  <label class="check"><input type="checkbox" data-posted="${p.id}" ${posted ? 'checked' : ''}> ${posted ? 'Posted ' + esc(shortDate(p.posted)) : 'Mark as posted'}</label>
+  </div>`;
+}
+
+function vToday(m) {
+  const any = posts.size > 0;
+  let html = `<h1>Today</h1><p class="muted small">${esc(longDate())}. One post per account: download, copy, post, tick.</p>`;
+  if (!any) html += `<div class="box"><b>Your queue is empty.</b><p class="small muted" style="margin:4px 0 10px">Add posts to each account with a Google Drive link, a caption and hashtags. Name your accounts in ⋯ first.</p><button class="btn sm" data-act="new" data-acct="0">Add a post</button></div>`;
+  const doneCount = [0, 1, 2, 3].filter(a => postedToday(a).length).length;
+  if (any) html += `<div class="stats" style="margin:12px 0"><div class="stat"><b>${doneCount}/4</b><span>posted today</span></div><div class="stat"><b>${[0, 1, 2, 3].reduce((n, a) => n + queueOf(a).length, 0)}</b><span>in all queues</span></div><div class="stat"><b>${Math.min(...[0, 1, 2, 3].map(a => queueOf(a).length))}</b><span>days left in shortest queue</span></div></div>`;
+  if (any) [0, 1, 2, 3].forEach(a => {
+    const q = queueOf(a), done = postedToday(a);
+    if (done.length) {
+      html += `<div class="post done"><div class="head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><b>${esc(acctName(a))}</b><div class="small muted">Done for today ✓ ${esc(label(done[0]))}</div></div>
+      <button class="btn sm plain" data-act="unpost" data-id="${done[0].id}">Undo</button></div>
+      ${q.length ? `<button class="link small" data-go="a${a}">Up next: ${esc(label(q[0]))}</button>` : '<span class="warn small">Queue is empty. Add more posts.</span>'}</div>`;
+    } else if (q.length) html += postCard(q[0], {left: q.length});
+    else html += `<div class="post"><div class="head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><b>${esc(acctName(a))}</b><div class="small warn">Nothing queued</div></div><button class="btn sm" data-act="new" data-acct="${a}">Add post</button></div></div>`;
+  });
+  m.innerHTML = html;
+}
+
+function vAcct(m, a) {
+  const q = queueOf(a), done = postedOf(a), A = accts[a] || DEFAULT_ACCTS[a];
+  let html = `<div class="row"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><h1 style="margin:0">${esc(acctName(a))}</h1>${A.handle ? `<div class="small muted">${esc(A.handle)}</div>` : ''}</div><button class="btn sm plain" data-act="acct-edit" data-acct="${a}">Edit account</button></div>
+  <p class="muted small" style="margin-top:8px">${q.length} queued${q.length ? ` (that's ${q.length} day${q.length === 1 ? '' : 's'} of posts)` : ''} · ${done.length} posted</p>
+  <div class="row"><button class="btn sm" data-act="new" data-acct="${a}">+ Add post</button><button class="btn sm plain" data-act="bulk" data-acct="${a}">Add several links</button></div>`;
+  if (q.length) {
+    html += postCard(q[0], {left: q.length});
+    if (q.length > 1) html += `<h2>Up next</h2><div class="list">${q.slice(1).map((p, i) => queueRow(p, i + 1, q.length)).join('')}</div>`;
+  } else html += `<p class="empty">Nothing queued for this account.</p>`;
+  if (done.length) {
+    html += `<h2><button class="link" data-act="toggle-posted">${showPosted ? '▾' : '▸'} Posted (${done.length})</button></h2>`;
+    if (showPosted) html += `<div class="list">${done.slice(0, 100).map(p => `<div class="q"><input type="checkbox" checked data-posted="${p.id}" aria-label="Posted"><button class="body" data-act="edit" data-id="${p.id}"><div class="t">${esc(label(p))}</div><div class="s">Posted ${esc(shortDate(p.posted))}</div></button><button class="copy" data-act="requeue" data-id="${p.id}">Post again</button></div>`).join('')}</div>`;
+  }
+  m.innerHTML = html;
+}
+function queueRow(p, i, n) {
+  const issues = [!driveId(p.drive) && 'no video', !p.caption && 'no caption'].filter(Boolean);
+  return `<div class="q"><span class="n">${i + 1}</span><input type="checkbox" data-posted="${p.id}" aria-label="Mark posted">
+  <button class="body" data-act="edit" data-id="${p.id}"><div class="t">${esc(label(p))}</div><div class="s">${issues.length ? `<span class="warn">${issues.join(', ')}</span> · ` : ''}${esc(p.tags || '')}</div></button>
+  <div class="mv"><button data-act="up" data-id="${p.id}" aria-label="Move up">▲</button><button data-act="down" data-id="${p.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">▼</button></div></div>`;
+}
+
+/* ---------- actions ---------- */
+function setPosted(id, on) {
+  const p = posts.get(id); if (!p) return;
+  if (on) {
+    patchPost(id, {posted: Date.now()});
+    flash('Marked posted on ' + acctName(p.acct), () => patchPost(id, {posted: null}));
+  } else patchPost(id, {posted: null});
+}
+function move(id, dir) {
+  const p = posts.get(id); if (!p) return;
+  const q = queueOf(p.acct), i = q.findIndex(x => x.id === id), j = i + dir;
+  if (i < 0 || j < 0 || j >= q.length) return;
+  const o = q[j].order || 0; patchPost(q[j].id, {order: p.order || 0}); patchPost(id, {order: o === (p.order || 0) ? o + dir : o});
+}
+function nextOrder(a) { const q = queueOf(a); return q.length ? Math.max(...q.map(p => p.order || 0)) + 1 : Date.now(); }
+
+function editPost(id, acct) {
+  const p = id ? posts.get(id) : {acct: acct || 0, drive: '', title: '', caption: '', tags: (accts[acct || 0] || {}).tags || ''};
+  if (!p) return;
+  openSheet(`<div class="row"><h2 class="grow" style="margin:0">${id ? 'Edit post' : 'New post'}</h2><button class="icon" data-act="close">✕</button></div>
+  <form id="pf">
+  <label class="f">Account</label><select name="acct">${[0, 1, 2, 3].map(i => `<option value="${i}" ${p.acct === i ? 'selected' : ''}>${esc(acctName(i))}</option>`).join('')}</select>
+  <label class="f">Google Drive video link</label><input type="text" name="drive" value="${esc(p.drive)}" placeholder="https://drive.google.com/file/d/…" autocomplete="off">
+  <p class="small muted" id="dhint" style="margin:4px 0 0"></p>
+  <label class="f">Label (only you see this)</label><input type="text" name="title" value="${esc(p.title)}" placeholder="e.g. Chorus snippet, studio clip">
+  <label class="f">Caption</label><textarea name="caption" placeholder="What you'd type in TikTok's caption box">${esc(p.caption)}</textarea>
+  <label class="f">Hashtags</label><textarea name="tags" style="min-height:60px" placeholder="#newmusic #rnb #fyp">${esc(p.tags)}</textarea>
+  <p class="small muted" id="cnt" style="margin:4px 0 0"></p>
+  <button class="btn wide" style="margin-top:14px">${id ? 'Save' : 'Add to queue'}</button>
+  ${id ? `<div class="row" style="margin-top:10px;justify-content:space-between"><button type="button" class="btn sm plain" data-act="dup" data-id="${id}">Duplicate</button><button type="button" class="btn sm plain" style="color:var(--bad)" data-act="del" data-id="${id}">Delete</button></div>` : ''}
+  </form>`, el => {
+    const f = el.querySelector('#pf');
+    const hint = () => { const v = f.drive.value.trim(); el.querySelector('#dhint').innerHTML = !v ? 'In Drive: ⋮ on the video → Share → Copy link.' : driveId(v) ? '<span style="color:var(--good)">✓ Drive video found</span>' : '<span class="warn">That doesn\'t look like a Drive file link</span>'; };
+    const cnt = () => { el.querySelector('#cnt').textContent = fullText({caption: f.caption.value, tags: normTags(f.tags.value)}).length + ' characters with hashtags'; };
+    f.drive.addEventListener('input', hint); f.caption.addEventListener('input', cnt); f.tags.addEventListener('input', cnt); hint(); cnt();
+    f.acct.addEventListener('change', () => { if (!id && !f.tags.value.trim()) f.tags.value = (accts[+f.acct.value] || {}).tags || ''; });
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const a = +f.acct.value;
+      const data = {acct: a, drive: f.drive.value.trim(), title: f.title.value.trim(), caption: f.caption.value.trim(), tags: normTags(f.tags.value)};
+      if (id) { const moved = a !== p.acct && !p.posted; savePost({...p, ...data, ...(moved ? {order: nextOrder(a)} : {})}); flash('Saved'); }
+      else { savePost({id: uid(), ...data, posted: null, order: nextOrder(a), created: Date.now()}); flash('Added to ' + acctName(a)); }
+      closeSheet(); render();
+    });
+  });
+}
+function bulkAdd(a) {
+  openSheet(`<div class="row"><h2 class="grow" style="margin:0">Add several videos</h2><button class="icon" data-act="close">✕</button></div>
+  <p class="small muted">Paste Drive links, one per line. Each becomes a post in the queue with this account's default hashtags. You can fill in the captions after.</p>
+  <select id="bAcct">${[0, 1, 2, 3].map(i => `<option value="${i}" ${a === i ? 'selected' : ''}>Into ${esc(acctName(i))}</option>`).join('')}</select>
+  <textarea id="bText" style="margin-top:8px;min-height:160px" placeholder="https://drive.google.com/file/d/…&#10;https://drive.google.com/file/d/…"></textarea>
+  <button class="btn wide" style="margin-top:8px" data-act="bulk-do">Add to queue</button>`);
+}
+function doBulk() {
+  const a = +$('bAcct').value, lines = $('bText').value.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  const have = new Set([...posts.values()].map(p => driveId(p.drive)).filter(Boolean));
+  let n = 0, bad = 0, dup = 0, ord = nextOrder(a);
+  lines.forEach(l => { const id = driveId(l); if (!id) { bad++; return; } if (have.has(id)) { dup++; return; } have.add(id);
+    savePost({id: uid(), acct: a, drive: l, title: '', caption: '', tags: normTags((accts[a] || {}).tags), posted: null, order: ord++, created: Date.now()}); n++; });
+  flash(`Added ${n} video${n === 1 ? '' : 's'}${dup ? `, skipped ${dup} already in a queue` : ''}${bad ? `, ${bad} ${bad === 1 ? "wasn't a Drive link" : "weren't Drive links"}` : ''}`);
+  if (n) { closeSheet(); go('a' + a); }
+}
+function editAcct(a) {
+  const A = accts[a] || DEFAULT_ACCTS[a];
+  openSheet(`<div class="row"><h2 class="grow" style="margin:0">Account ${a + 1}</h2><button class="icon" data-act="close">✕</button></div>
+  <form id="af"><label class="f">Name (shows on the tab)</label><input type="text" name="name" value="${esc(A.name)}" maxlength="24">
+  <label class="f">TikTok handle</label><input type="text" name="handle" value="${esc(A.handle)}" placeholder="@yourname">
+  <label class="f">Default hashtags for new posts</label><textarea name="tags" style="min-height:60px" placeholder="#newmusic #fyp">${esc(A.tags)}</textarea>
+  <button class="btn wide" style="margin-top:12px">Save</button></form>`, el => {
+    const f = el.querySelector('#af');
+    f.addEventListener('submit', e => { e.preventDefault(); accts[a] = {name: f.name.value.trim() || 'Account ' + (a + 1), handle: f.handle.value.trim(), tags: normTags(f.tags.value)}; saveAccts(); closeSheet(); render(); flash('Saved'); });
+  });
+}
+
+/* ---------- settings ---------- */
+function openMenu() {
+  const cloud = store && !store.local;
+  openSheet(`<div class="row"><h2 class="grow" style="margin:0">Settings</h2><button class="icon" data-act="close">✕</button></div>
+  <div class="box"><b>${cloud ? 'Syncing as ' + esc(window.CQ_USER && window.CQ_USER.email || '') : 'Saved on this device only'}</b>
+  <p class="small muted" style="margin:4px 0 8px">${cloud ? 'Captions and hashtags work offline and sync when you\'re back online. Downloading videos needs internet.' : 'Sign in with your MAP account to sync between your phone and laptop.'}</p>
+  ${cloud ? '<button class="btn sm plain" data-act="signout">Sign out</button>' : (window.PBFB ? '<button class="btn sm" data-act="to-login">Sign in to sync</button>' : '')}</div>
+  <h2>Accounts</h2>${[0, 1, 2, 3].map(i => `<button class="item" data-act="acct-edit" data-acct="${i}" style="margin-bottom:6px"><div class="row"><span class="av a${i}">${esc(initial(i))}</span><div class="grow"><div class="t">${esc(acctName(i))}</div><div class="s">${esc(accts[i].handle || 'No handle')} · ${esc(accts[i].tags || 'no default hashtags')}</div></div></div></button>`).join('')}
+  <h2>Downloading from Drive</h2><p class="small muted">The Download button works best when your videos folder in Drive is shared as "Anyone with the link can view". If it isn't, use Open in Drive and download from there. On iPhone, to get a video into Photos for TikTok, open it in the Drive app, tap ⋮ → Send a copy → Save video.</p>
+  <h2>Backup</h2><button class="btn sm plain" data-act="export">Download everything (JSON)</button>
+  ${window.CQ_RULES_BLOCKED ? rulesHelp() : ''}
+  <p class="small muted" style="margin-top:20px">Content Queue · data lives in your Firebase under users/&lt;you&gt;/cq_*</p>`);
+}
+function rulesHelp() { return `<h2>Sync is blocked</h2><p class="small">Your Firestore rules don't allow these collections yet. In the Firebase console → Firestore → Rules, make sure you have:</p><pre class="box small" style="white-space:pre-wrap">match /users/{uid}/{doc=**} {\n  allow read, write: if request.auth != null && request.auth.uid == uid;\n}</pre>`; }
+function doExport() {
+  const data = {exported: new Date().toISOString(), accounts: accts, posts: [...posts.values()]};
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'content-queue-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$('menuBtn').addEventListener('click', openMenu);
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-go]'); if (!t) return;
+  if (t.dataset.go) { closeSheet(); go(t.dataset.go); return; }
+  const a = t.dataset.act, id = t.dataset.id;
+  switch (a) {
+    case 'close': closeSheet(); break;
+    case 'dl': break; // normal link navigation
+    case 'copy': { e.preventDefault(); const p = posts.get(id); if (!p) break; const txt = t.dataset.what === 'caption' ? p.caption : t.dataset.what === 'tags' ? p.tags : fullText(p);
+      if (!txt) { flash('Nothing to copy yet'); break; } copyText(txt, t); break; }
+    case 'edit': editPost(id); break;
+    case 'new': editPost(null, +t.dataset.acct || 0); break;
+    case 'bulk': bulkAdd(+t.dataset.acct || 0); break;
+    case 'bulk-do': doBulk(); break;
+    case 'acct-edit': editAcct(+t.dataset.acct || 0); break;
+    case 'dup': { const p = posts.get(id); if (!p) break; closeSheet(); savePost({...p, id: uid(), posted: null, order: nextOrder(p.acct), created: Date.now()}); flash('Duplicated to the end of the queue'); break; }
+    case 'del': closeSheet(); deletePost(id); break;
+    case 'up': move(id, -1); break;
+    case 'down': move(id, 1); break;
+    case 'unpost': setPosted(id, false); break;
+    case 'requeue': { const p = posts.get(id); if (!p) break; savePost({...p, id: uid(), posted: null, order: nextOrder(p.acct), created: Date.now()}); flash('Added again to the end of the queue'); break; }
+    case 'toggle-posted': showPosted = !showPosted; render(); break;
+    case 'signout': window.PBFB.signOut().then(() => { localStorage.removeItem('cq-mode'); location.reload(); }); break;
+    case 'to-login': localStorage.removeItem('cq-mode'); location.reload(); break;
+    case 'export': doExport(); break;
+  }
+});
+document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.posted) setPosted(t.dataset.posted, t.checked); });
+document.addEventListener('error', e => { const t = e.target; if (t && t.dataset && 'thumb' in t.dataset) { const box = t.parentNode; t.remove(); box.textContent = '▶'; } }, true);
+
+/* ---------- boot ---------- */
+function loginScreen() {
+  const m = $('main'); $('sync').textContent = '';
+  $('tabs').hidden = true;
+  m.innerHTML = `<div class="login"><h1>Content Queue</h1><p class="muted">Today's TikTok for each account, with the caption and hashtags ready to paste. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
+  <form id="lf"><input type="email" name="e" placeholder="Email" autocomplete="username" required style="margin-top:12px"><input type="password" name="p" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6" style="margin-top:10px">
+  <button class="btn wide" style="margin-top:12px">Sign in</button>
+  <div class="row" style="margin-top:8px;justify-content:space-between"><button type="button" class="link" name="up">Create account</button><button type="button" class="link" name="fg">Forgot password?</button></div>
+  <p class="err" id="lerr"></p></form>
+  <p class="small muted" style="margin-top:24px">Or <button class="link" id="localBtn">use it on this device only</button> without an account.</p></div>`;
+  const f = $('lf'), err = $('lerr');
+  const msg = e => ({'auth/invalid-credential': 'Wrong email or password.', 'auth/email-already-in-use': 'That email already has an account. Sign in instead.', 'auth/weak-password': 'Use at least 6 characters.', 'auth/network-request-failed': 'You need internet to sign in the first time.', 'auth/too-many-requests': 'Too many tries. Wait a minute.'})[e.code] || 'Something went wrong: ' + (e.code || e.message);
+  const run = fn => { err.textContent = ''; fn().catch(e => err.textContent = msg(e)); };
+  f.addEventListener('submit', e => { e.preventDefault(); run(() => window.PBFB.signIn(f.e.value.trim(), f.p.value)); });
+  f.up.addEventListener('click', () => { if (f.reportValidity()) run(() => window.PBFB.signUp(f.e.value.trim(), f.p.value)); });
+  f.fg.addEventListener('click', () => { if (!f.e.value) { err.textContent = 'Type your email first.'; return; } run(() => window.PBFB.reset(f.e.value.trim()).then(() => { err.style.color = 'var(--good)'; err.textContent = 'Check your email for a reset link.'; })); });
+  $('localBtn').addEventListener('click', () => { localStorage.setItem('cq-mode', 'local'); start(localStore()); });
+}
+function start(s) {
+  store = s; $('tabs').hidden = false; render();
+  $('sync').textContent = s.local ? 'On this device' : 'Syncing…';
+  const onErr = e => { console.error(e); if (e && e.code === 'permission-denied') { window.CQ_RULES_BLOCKED = true; $('sync').textContent = 'Sync blocked'; flash('Sync is blocked by your Firebase rules. Open ⋯ for the fix.'); loaded = true; render(); } else $('sync').textContent = 'Offline'; };
+  s.watch(COL.posts, snap => {
+    posts.clear(); snap.docs.forEach(d => posts.set(d.id, {id: d.id, ...d.data()}));
+    if (!snap.fromCache || snap.docs.length) loaded = true;
+    if (!s.local) $('sync').textContent = snap.fromCache ? 'Offline' : 'Synced';
+    softRender();
+  }, onErr);
+  s.watch(COL.meta, snap => {
+    snap.docs.forEach(d => { if (d.id === 'accounts') { const l = d.data().list || []; accts = DEFAULT_ACCTS.map((x, i) => ({...x, ...(l[i] || {})})); } });
+    softRender();
+  }, () => {});
+  setTimeout(() => { if (!loaded) { loaded = true; render(); } }, 6000);
+}
+
+if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());
+else {
+  $('main').innerHTML = '<p class="empty">Opening your queue…</p>';
+  let started = false;
+  window.PBFB.onUser(u => {
+    if (u && !started) { started = true; window.CQ_USER = u; start(window.PBFB.store(u.uid)); }
+    else if (!u && !started) loginScreen();
+  });
+}
+})();
