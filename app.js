@@ -76,6 +76,8 @@ const initial = i => (acctName(i).replace(/^@/, '').trim()[0] || String(i + 1)).
 const queueOf = a => [...posts.values()].filter(p => p.acct === a && !p.posted).sort((x, y) => (x.order || 0) - (y.order || 0));
 const postedOf = a => [...posts.values()].filter(p => p.acct === a && p.posted).sort((x, y) => y.posted - x.posted);
 const postedToday = a => postedOf(a).filter(p => dayOf(p.posted) === today());
+const STAR = (c = 'star') => `<svg class="${c}" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-star"/></svg>`;
+const STOP = '<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-stop"/></svg>';
 const label = p => p.title || (p.caption || '').split('\n')[0].slice(0, 60) || 'Untitled post';
 
 async function copyText(text, btn) {
@@ -97,7 +99,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet'
 
 /* ---------- render ---------- */
 function tabs() {
-  const items = [{v: 'today', html: '<span>☀</span><span class="lbl">Today</span>'}]
+  const items = [{v: 'today', html: STAR() + '<span class="lbl">Today</span>'}]
     .concat([0, 1, 2, 3].map(i => ({v: 'a' + i, html: `<span class="av a${i}">${esc(initial(i))}</span><span class="lbl">${esc(acctName(i))}</span>`})));
   $('tabs').innerHTML = items.map(t => `<button data-go="${t.v}" class="${view === t.v ? 'on' : ''}">${t.html}</button>`).join('');
 }
@@ -116,7 +118,7 @@ function videoBlock(p) {
   const id = driveId(p.drive);
   if (!id) return `<div class="vid"><div class="thumb">🎬</div><div class="grow"><span class="warn small">No video link yet</span><button class="btn sm plain" data-act="edit" data-id="${p.id}">Add Drive link</button></div></div>`;
   return `<div class="vid"><a class="thumb" href="${viewUrl(id)}" target="_blank" rel="noopener"><img alt="" loading="lazy" src="${thumbUrl(id)}" data-thumb></a>
-  <div class="grow"><a class="btn sm" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl">⬇ Download video</a>
+  <div class="grow"><a class="btn sm brick" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl">↓ Download video</a>
   <a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div></div>`;
 }
 function postCard(p, opts = {}) {
@@ -127,15 +129,15 @@ function postCard(p, opts = {}) {
   ${videoBlock(p)}
   <div class="field${p.caption ? '' : ' missing'}"><div class="lab">Caption<button class="copy" data-act="copy" data-what="caption" data-id="${p.id}">Copy</button></div>${p.caption ? esc(p.caption) : 'No caption yet'}</div>
   <div class="field tags${p.tags ? '' : ' missing'}"><div class="lab">Hashtags<button class="copy" data-act="copy" data-what="tags" data-id="${p.id}">Copy</button></div>${p.tags ? esc(p.tags) : 'No hashtags yet'}</div>
-  <button class="btn wide" data-act="copy" data-what="all" data-id="${p.id}">Copy caption + hashtags</button>
+  <button class="btn wide lilac" data-act="copy" data-what="all" data-id="${p.id}">Copy caption + hashtags</button>
   <label class="check"><input type="checkbox" data-posted="${p.id}" ${posted ? 'checked' : ''}> ${posted ? 'Posted ' + esc(shortDate(p.posted)) : 'Mark as posted'}</label>
   </div>`;
 }
 
 function vToday(m) {
   const any = posts.size > 0;
-  let html = `<h1>Today</h1><p class="muted small">${esc(longDate())}. One post per account: download, copy, post, tick.</p>`;
-  if (!any) html += `<div class="box"><b>Your queue is empty.</b><p class="small muted" style="margin:4px 0 10px">Add posts to each account with a Google Drive link, a caption and hashtags. Name your accounts in ⋯ first.</p><button class="btn sm" data-act="new" data-acct="0">Add a post</button></div>`;
+  let html = `<div class="hero">${STAR('bigstar')}<h1>Today</h1></div><p class="lede">${esc(longDate())} · download, copy, post, tick.</p>`;
+  if (!any) html += `<div class="box"><div class="stop">${STOP}<div><h3>Nothing queued yet</h3><p class="small muted" style="margin:0">Add posts to each account with a Google Drive link, a caption and hashtags. Name your accounts in ⋯ first.</p></div></div><button style="margin-top:12px" class="btn sm" data-act="new" data-acct="0">Add a post</button></div>`;
   const doneCount = [0, 1, 2, 3].filter(a => postedToday(a).length).length;
   if (any) html += `<div class="stats" style="margin:12px 0"><div class="stat"><b>${doneCount}/4</b><span>posted today</span></div><div class="stat"><b>${[0, 1, 2, 3].reduce((n, a) => n + queueOf(a).length, 0)}</b><span>in all queues</span></div><div class="stat"><b>${Math.min(...[0, 1, 2, 3].map(a => queueOf(a).length))}</b><span>days left in shortest queue</span></div></div>`;
   if (any) [0, 1, 2, 3].forEach(a => {
@@ -143,22 +145,22 @@ function vToday(m) {
     if (done.length) {
       html += `<div class="post done"><div class="head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><b>${esc(acctName(a))}</b><div class="small muted">Done for today ✓ ${esc(label(done[0]))}</div></div>
       <button class="btn sm plain" data-act="unpost" data-id="${done[0].id}">Undo</button></div>
-      ${q.length ? `<button class="link small" data-go="a${a}">Up next: ${esc(label(q[0]))}</button>` : '<span class="warn small">Queue is empty. Add more posts.</span>'}</div>`;
+      ${q.length ? `<button class="link small" data-go="a${a}">Up next: ${esc(label(q[0]))}</button>` : '<span class="warn small type">Queue is empty. Add more posts.</span>'}</div>`;
     } else if (q.length) html += postCard(q[0], {left: q.length});
-    else html += `<div class="post"><div class="head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><b>${esc(acctName(a))}</b><div class="small warn">Nothing queued</div></div><button class="btn sm" data-act="new" data-acct="${a}">Add post</button></div></div>`;
+    else html += `<div class="post"><div class="head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><b>${esc(acctName(a))}</b><div class="small warn">Nothing queued. Start something.</div></div><button class="btn sm" data-act="new" data-acct="${a}">Add post</button></div></div>`;
   });
   m.innerHTML = html;
 }
 
 function vAcct(m, a) {
   const q = queueOf(a), done = postedOf(a), A = accts[a] || DEFAULT_ACCTS[a];
-  let html = `<div class="row"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><h1 style="margin:0">${esc(acctName(a))}</h1>${A.handle ? `<div class="small muted">${esc(A.handle)}</div>` : ''}</div><button class="btn sm plain" data-act="acct-edit" data-acct="${a}">Edit account</button></div>
-  <p class="muted small" style="margin-top:8px">${q.length} queued${q.length ? ` (that's ${q.length} day${q.length === 1 ? '' : 's'} of posts)` : ''} · ${done.length} posted</p>
+  let html = `<div class="row acct-head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><h1 style="margin:0">${esc(acctName(a))}</h1>${A.handle ? `<div class="small muted">${esc(A.handle)}</div>` : ''}</div><button class="btn sm plain" data-act="acct-edit" data-acct="${a}">Edit account</button></div>
+  <p class="lede" style="margin-top:10px">${q.length} queued${q.length ? ` (that's ${q.length} day${q.length === 1 ? '' : 's'} of posts)` : ''} · ${done.length} posted</p>
   <div class="row"><button class="btn sm" data-act="new" data-acct="${a}">+ Add post</button><button class="btn sm plain" data-act="bulk" data-acct="${a}">Add several links</button></div>`;
   if (q.length) {
     html += postCard(q[0], {left: q.length});
     if (q.length > 1) html += `<h2>Up next</h2><div class="list">${q.slice(1).map((p, i) => queueRow(p, i + 1, q.length)).join('')}</div>`;
-  } else html += `<p class="empty">Nothing queued for this account.</p>`;
+  } else html += `<div class="box stop" style="margin-top:18px">${STOP}<div><h3>Nothing queued</h3><p class="small muted" style="margin:0">Add a post or paste a few Drive links to get this account going again.</p></div></div>`;
   if (done.length) {
     html += `<h2><button class="link" data-act="toggle-posted">${showPosted ? '▾' : '▸'} Posted (${done.length})</button></h2>`;
     if (showPosted) html += `<div class="list">${done.slice(0, 100).map(p => `<div class="q"><input type="checkbox" checked data-posted="${p.id}" aria-label="Posted"><button class="body" data-act="edit" data-id="${p.id}"><div class="t">${esc(label(p))}</div><div class="s">Posted ${esc(shortDate(p.posted))}</div></button><button class="copy" data-act="requeue" data-id="${p.id}">Post again</button></div>`).join('')}</div>`;
@@ -300,12 +302,12 @@ document.addEventListener('error', e => { const t = e.target; if (t && t.dataset
 function loginScreen() {
   const m = $('main'); $('sync').textContent = '';
   $('tabs').hidden = true;
-  m.innerHTML = `<div class="login"><div class="wlc big" role="img" aria-label="wholelottacontent"></div><p class="muted">Today's TikTok for each account, with the caption and hashtags ready to paste. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
+  m.innerHTML = `<div class="login"><div class="wlc big" role="img" aria-label="wholelottacontent"></div><p>Today's TikTok for each account, with the caption and hashtags ready to paste. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
   <form id="lf"><input type="email" name="e" placeholder="Email" autocomplete="username" required style="margin-top:12px"><input type="password" name="p" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6" style="margin-top:10px">
   <button class="btn wide" style="margin-top:12px">Sign in</button>
   <div class="row" style="margin-top:8px;justify-content:space-between"><button type="button" class="link" name="up">Create account</button><button type="button" class="link" name="fg">Forgot password?</button></div>
   <p class="err" id="lerr"></p></form>
-  <p class="small muted" style="margin-top:24px">Or <button class="link" id="localBtn">use it on this device only</button> without an account.</p></div>`;
+  <p class="small" style="margin-top:24px">Or <button class="link" id="localBtn">use it on this device only</button> without an account.</p></div>`;
   const f = $('lf'), err = $('lerr');
   const msg = e => ({'auth/invalid-credential': 'Wrong email or password.', 'auth/email-already-in-use': 'That email already has an account. Sign in instead.', 'auth/weak-password': 'Use at least 6 characters.', 'auth/network-request-failed': 'You need internet to sign in the first time.', 'auth/too-many-requests': 'Too many tries. Wait a minute.'})[e.code] || 'Something went wrong: ' + (e.code || e.message);
   const run = fn => { err.textContent = ''; fn().catch(e => err.textContent = msg(e)); };
