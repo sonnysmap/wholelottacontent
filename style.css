@@ -207,3 +207,6 @@ kbd{font:600 12px Figtree;background:#222;border-radius:4px;padding:1px 5px}
 #wlclock .lscr span{font:40px var(--vt);letter-spacing:.2em;color:#06260f;animation:blink 1.4s steps(2) infinite}
 #wlclock .lscr .lines{position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
 #wlclock .link{color:var(--soft)}
+/* video preview at the top of the edit sheet */
+.pv{width:min(230px,62%);margin:12px auto 2px}
+.pv .scr{aspect-ratio:9/16;border-radius:10px}

@@ -66,6 +66,9 @@ function driveId(url) {
 const viewUrl = id => 'https://drive.google.com/file/d/' + id + '/view';
 const dlUrl = id => 'https://drive.google.com/uc?export=download&id=' + id;
 const thumbUrl = id => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w320';
+// Prefer our own poster (a frame picked past any black intro); fall back to Drive's first-frame thumbnail.
+const POSTERS = new Set(window.CQ_POSTERS || []);
+const posterUrl = id => POSTERS.has(id) ? 'posters/' + id + '.jpg' : thumbUrl(id);
 
 /* ---------- text helpers ---------- */
 function normTags(s) {
@@ -112,7 +115,7 @@ function screen(p, a, opts = {}) {
     const st = opts.state === 'posted' ? '<span class="osd tr ok">POSTED ✓</span>' : opts.state === 'empty' ? '<span class="osd tr">NO SIGNAL</span>' : '<span class="osd tr rec">● REC</span>';
     osd = `<span class="osd tl">CAM 0${a + 1} ${esc(acctName(a))}</span>${st}<span class="osd bl" data-clock>${clock()}</span>${opts.play && id ? `<span class="osd br">▶ PLAY</span>` : opts.count ? `<span class="osd br">${opts.count}</span>` : ''}`;
   }
-  return `<div class="scr${id ? '' : ' green'}${opts.state === 'posted' ? ' off' : ''}" ${opts.play && id ? `data-act="play" data-id="${p.id}" role="button" aria-label="Play video"` : ''}>${id ? `<img alt="" loading="lazy" src="${thumbUrl(id)}" data-thumb>` : ''}${osd}<i class="lines"></i><i class="glare"></i></div>`;
+  return `<div class="scr${id ? '' : ' green'}${opts.state === 'posted' ? ' off' : ''}" ${opts.play && id ? `data-act="play" data-id="${p.id}" role="button" aria-label="Play video"` : ''}>${id ? `<img alt="" loading="lazy" src="${posterUrl(id)}" data-thumb="${id}">` : ''}${osd}<i class="lines"></i><i class="glare"></i></div>`;
 }
 function tv(a, inner) {
   return `<div class="tv tv-${TV_STYLES[a % TV_STYLES.length]}"><div class="bezel">${inner}</div><div class="side"><i class="knob"></i><i class="knob sm"></i><i class="grille"></i></div></div>`;
@@ -227,6 +230,7 @@ function editPost(id, acct) {
   const p = id ? posts.get(id) : {acct: acct || 0, drive: '', title: '', caption: '', tags: (accts[acct || 0] || {}).tags || ''};
   if (!p) return;
   openSheet(`<div class="row"><h2 class="grow" style="margin:0">${id ? 'Edit post' : 'New post'}</h2><button class="icon" data-act="close">✕</button></div>
+  ${id && driveId(p.drive) ? `<div class="pv">${screen(p, p.acct, {play: true, state: p.posted ? 'posted' : ''})}</div>` : ''}
   <form id="pf">
   <label class="f">Account</label><select name="acct">${IDX.map(i => `<option value="${i}" ${p.acct === i ? 'selected' : ''}>${esc(acctName(i))}</option>`).join('')}</select>
   <label class="f">Google Drive video link</label><input type="text" name="drive" value="${esc(p.drive)}" placeholder="https://drive.google.com/file/d/…" autocomplete="off">
@@ -357,7 +361,7 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.posted) { if (t.closest('#sheet')) closeSheet(); setPosted(t.dataset.posted, t.checked); } });
-document.addEventListener('error', e => { const t = e.target; if (t && t.dataset && 'thumb' in t.dataset) { const box = t.parentNode; t.remove(); box.classList.add('green'); } }, true);
+document.addEventListener('error', e => { const t = e.target; if (t && t.dataset && 'thumb' in t.dataset) { const id = t.dataset.thumb; if (id && !t.dataset.fb && t.src.indexOf('posters/') >= 0) { t.dataset.fb = 1; t.src = thumbUrl(id); return; } const box = t.parentNode; t.remove(); box.classList.add('green'); } }, true);
 
 /* ---------- boot ---------- */
 function loginScreen() {
@@ -398,18 +402,24 @@ function start(s) {
 }
 
 // Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
-const SEED_V = 1, seedState = {posts: false, meta: false, done: false};
+const SEED_V = 2, seedState = {posts: false, meta: false, done: false};
 function maybeSeed() {
   if (!seedState.posts || !seedState.meta || seedState.done || !window.CQ_SEED) return;
   seedState.done = true;
   const have = new Set([...posts.values()].map(p => driveId(p.drive)).filter(Boolean));
   const ord = {}; IDX.forEach(a => ord[a] = nextOrder(a));
   let n = 0;
+  // v2: fill in drafted captions on videos already loaded, without touching anything you've written.
+  const byDrive = new Map(); posts.forEach(p => { const d = driveId(p.drive); if (d) byDrive.set(d + '|' + p.acct, p); });
+  let filled = 0;
+  window.CQ_SEED.forEach(x => { const p = byDrive.get(driveId(x.drive) + '|' + x.acct); if (!p || p.caption || !x.caption) return;
+    const ch = {caption: x.caption, tags: p.tags ? p.tags : normTags(x.tags), updated: Date.now()};
+    posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); filled++; });
   window.CQ_SEED.forEach(x => { if (have.has(driveId(x.drive))) return; have.add(driveId(x.drive));
     const p = {id: uid(), acct: x.acct, drive: x.drive, title: x.title || '', caption: x.caption || '', tags: normTags(x.tags), posted: null, order: ord[x.acct]++, created: Date.now()};
     posts.set(p.id, {...p, updated: Date.now()}); w(store.set(COL.posts + '/' + p.id, clean({...p, updated: Date.now()}))); n++; });
-  w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n}));
-  if (n) { flash(`Loaded ${n} videos from your Drive folder`); render(); }
+  w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n, filled}));
+  if (n || filled) { flash(n ? `Loaded ${n} videos from your Drive folder` : `Added drafted captions to ${filled} videos`); render(); }
 }
 
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());
