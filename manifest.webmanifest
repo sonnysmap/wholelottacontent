@@ -1,6 +1,6 @@
 {
- "name": "Content Queue",
- "short_name": "Queue",
+ "name": "wholelottacontent",
+ "short_name": "wholelottacontent",
  "description": "Daily TikTok posts for four accounts: video, caption and hashtags ready to go.",
  "start_url": "./",
  "scope": "./",

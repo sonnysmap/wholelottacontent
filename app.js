@@ -1,4 +1,4 @@
-// Content Queue — one daily post per TikTok account: video link, caption, hashtags.
+// wholelottacontent — one daily post per TikTok account: video link, caption, hashtags.
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
@@ -257,12 +257,12 @@ function openMenu() {
   <h2>Downloading from Drive</h2><p class="small muted">The Download button works best when your videos folder in Drive is shared as "Anyone with the link can view". If it isn't, use Open in Drive and download from there. On iPhone, to get a video into Photos for TikTok, open it in the Drive app, tap ⋮ → Send a copy → Save video.</p>
   <h2>Backup</h2><button class="btn sm plain" data-act="export">Download everything (JSON)</button>
   ${window.CQ_RULES_BLOCKED ? rulesHelp() : ''}
-  <p class="small muted" style="margin-top:20px">Content Queue · data lives in your Firebase under users/&lt;you&gt;/cq_*</p>`);
+  <p class="small muted" style="margin-top:20px">wholelottacontent · data lives in your Firebase under users/&lt;you&gt;/cq_*</p>`);
 }
 function rulesHelp() { return `<h2>Sync is blocked</h2><p class="small">Your Firestore rules don't allow these collections yet. In the Firebase console → Firestore → Rules, make sure you have:</p><pre class="box small" style="white-space:pre-wrap">match /users/{uid}/{doc=**} {\n  allow read, write: if request.auth != null && request.auth.uid == uid;\n}</pre>`; }
 function doExport() {
   const data = {exported: new Date().toISOString(), accounts: accts, posts: [...posts.values()]};
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'content-queue-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'wholelottacontent-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('menuBtn').addEventListener('click', openMenu);
 
@@ -300,7 +300,7 @@ document.addEventListener('error', e => { const t = e.target; if (t && t.dataset
 function loginScreen() {
   const m = $('main'); $('sync').textContent = '';
   $('tabs').hidden = true;
-  m.innerHTML = `<div class="login"><h1>Content Queue</h1><p class="muted">Today's TikTok for each account, with the caption and hashtags ready to paste. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
+  m.innerHTML = `<div class="login"><div class="wlc big" role="img" aria-label="wholelottacontent"></div><p class="muted">Today's TikTok for each account, with the caption and hashtags ready to paste. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
   <form id="lf"><input type="email" name="e" placeholder="Email" autocomplete="username" required style="margin-top:12px"><input type="password" name="p" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6" style="margin-top:10px">
   <button class="btn wide" style="margin-top:12px">Sign in</button>
   <div class="row" style="margin-top:8px;justify-content:space-between"><button type="button" class="link" name="up">Create account</button><button type="button" class="link" name="fg">Forgot password?</button></div>
