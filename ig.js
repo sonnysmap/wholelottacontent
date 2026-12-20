@@ -437,16 +437,58 @@ function archive() {
   ${S.length ? `<h2>Skipped</h2><div class="board">${S.map(x => `<div class="brow static"><span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b></span><button class="copy" data-act="ig-retry" data-id="${x.id}">BACK TO QUEUE</button></div>`).join('')}</div>` : ''}`);
 }
 
-// Posting by hand: Instagram can't take a caption from a link, so copy it, then open Instagram and paste.
+// Posting by hand. Instagram can't take a caption from a link, so: fetch the video into the app, then hand it to
+// Instagram through the phone's share sheet (Instagram → Reels) with the caption already on the clipboard.
+// Fetching needs the Google Drive API switched on for the Firebase project (Drive's normal links block apps).
+const prepared = new Map(); // item id -> {file} or {err} or {pct}
+const touch = matchMedia('(pointer:coarse)').matches;
+const DRIVE_API = 'https://console.cloud.google.com/apis/library/drive.googleapis.com?project=themap-b9c29';
+const KEYS = 'https://console.cloud.google.com/apis/credentials?project=themap-b9c29';
+async function prepVideo(id) {
+  const A = W(), it = items.get(id), did = it && A.driveId(it.drive); if (!did) return;
+  prepared.set(id, {pct: 0}); manualSheet(id);
+  try {
+    const key = (window.FIREBASE_CONFIG || {}).apiKey;
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${did}?alt=media&key=${key}`);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({})), msg = (j.error && j.error.message) || 'HTTP ' + r.status;
+      throw {kind: /has not been used|is disabled/i.test(msg) ? 'api' : /blocked|API_KEY_SERVICE_BLOCKED|referer/i.test(msg) ? 'key' : r.status === 404 || r.status === 403 ? 'share' : 'other', msg};
+    }
+    const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0, last = 0;
+    for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length;
+      if (total && Date.now() - last > 250) { last = Date.now(); prepared.set(id, {pct: Math.round(got / total * 100)}); const el = document.getElementById('igpct'); if (el) el.textContent = Math.round(got / total * 100) + '%'; } }
+    const type = r.headers.get('content-type') && r.headers.get('content-type').startsWith('video/') ? r.headers.get('content-type') : 'video/mp4';
+    const file = new File(parts, (it.title || 'reel').replace(/[^\w-]+/g, '-').slice(0, 40) + (type.includes('quicktime') ? '.mov' : '.mp4'), {type});
+    if (navigator.canShare && !navigator.canShare({files: [file]})) throw {kind: 'noshare', msg: 'This browser can\'t share video files.'};
+    prepared.set(id, {file});
+  } catch (e) { console.error(e); prepared.set(id, {err: e.kind ? e : {kind: 'other', msg: String(e.message || e)}}); }
+  if (!$('sheet').hidden && document.querySelector('[data-igman="' + id + '"]')) manualSheet(id);
+}
+function prepHelp(err) {
+  if (err.kind === 'api') return `The app needs Google's Drive API switched on to grab videos (it's free). Open <a class="link" href="${DRIVE_API}" target="_blank" rel="noopener">Drive API in Google Cloud</a>, check the project is <strong>themap</strong>, press <strong>Enable</strong>, wait a minute, then try again.`;
+  if (err.kind === 'key') return `Your Firebase browser key isn't allowed to use the Drive API. In <a class="link" href="${KEYS}" target="_blank" rel="noopener">Google Cloud → Credentials</a>, open the "Browser key", and under API restrictions add <strong>Google Drive API</strong>. Save, wait a minute, try again.`;
+  if (err.kind === 'share') return 'Drive wouldn\'t share this file. Make sure the video (or its folder) is shared as "Anyone with the link can view".';
+  if (err.kind === 'noshare') return 'This browser can\'t pass videos to other apps. Use Safari on iPhone or Chrome on Android, or download it below.';
+  return 'Couldn\'t grab the video: ' + e_(err.msg) + '.';
+}
 function manualSheet(id) {
   sheetFn = null;
   const A = W(), it = items.get(id); if (!it) return;
-  const did = A.driveId(it.drive), text = A.fullText(it);
-  A.openSheet(`<div class="row"><h2 class="grow" style="margin:0">Post to Instagram</h2><button class="icon" data-act="close">✕</button></div>
-  <p class="small muted">${e_(it.title || 'This video')}. Instagram doesn't let apps fill in the caption for you, so this copies it for you to paste.</p>
-  <div class="step"><span class="sn">1</span><div class="grow"><b>Get the video on this device</b>${did ? `<div class="row"><a class="btn sm" href="${A.dlUrl(did)}" target="_blank" rel="noopener">↓ Download</a><a class="btn sm plain" href="${A.viewUrl(did)}" target="_blank" rel="noopener">Open in Drive</a></div><p class="small muted" style="margin-top:6px">On iPhone: open it in the Drive app → ⋮ → Send a copy → Save video.</p>` : '<p class="warn small">No Drive link on this one yet.</p>'}</div></div>
-  <div class="step"><span class="sn">2</span><div class="grow"><b>Copy the caption and open Instagram</b><div class="field" style="background:#0d0d10;border-color:#3a3a42;color:var(--text)">${e_(text) || '<i>No caption</i>'}</div><button class="btn hot wide" data-act="ig-copy-open" data-id="${id}">Copy caption + open Instagram</button><p class="small acctcheck">⚠ Instagram opens on whichever account you used last. Before you share, check that ${connected() ? '<b>' + e_(handle()) + '</b>' : 'the new account'} is selected (tap your profile picture at the top of the post screen, or hold the profile tab to switch).</p><p class="small muted" style="margin-top:6px">In Instagram: + → Reel → pick the video → paste into the caption box.${cfg.trial !== false ? ' To post it as a trial, turn on "Trial" on the share screen.' : ''}</p></div></div>
-  <div class="step"><span class="sn">3</span><div class="grow"><b>Done?</b><p class="small muted">Marking it posted moves it out of the queue and counts as today's post, so the auto-poster won't post again today.</p><button class="btn wide" data-act="ig-mark-posted" data-id="${id}">Mark as posted on Instagram</button></div></div>`);
+  const did = A.driveId(it.drive), text = A.fullText(it), pr = prepared.get(id) || {};
+  const who = connected() ? '<b>' + e_(handle()) + '</b>' : 'the new account';
+  let share;
+  if (!did) share = '<p class="warn small">No Drive link on this one yet.</p>';
+  else if (!navigator.share || !touch) share = `<p class="small muted">On your phone this button hands the video straight to Instagram. On a computer, download it and post from instagram.com.</p><div class="row"><a class="btn sm" href="${A.dlUrl(did)}" target="_blank" rel="noopener">↓ Download</a><button class="btn sm plain" data-act="ig-copy-open" data-id="${id}">Copy caption + open Instagram</button></div>`;
+  else if (pr.file) share = `<button class="btn hot wide" data-act="ig-share" data-id="${id}">Copy caption + share to Instagram</button><p class="small muted" style="margin-top:6px">In the share sheet pick <b>Instagram</b> (scroll the app row or tap More) → <b>Reels</b>. Then paste the caption. It's already copied.${cfg.trial !== false ? ' To make it a trial, turn on <b>Trial</b> on the share screen.' : ''}</p>`;
+  else if (pr.pct != null) share = `<button class="btn wide" disabled>Getting the video… <span id="igpct">${pr.pct}%</span></button>`;
+  else share = `${pr.err ? `<div class="prob err"><div class="grow"><p class="small" style="margin:0">${prepHelp(pr.err)}</p></div></div>` : ''}<button class="btn hot wide" data-act="ig-prep" data-id="${id}">${pr.err ? 'Try again' : 'Get the video ready'}</button><p class="small muted" style="margin-top:6px">Loads it into the app, so the next tap can hand it to Instagram.</p>`;
+  A.openSheet(`<div class="row" data-igman="${id}"><h2 class="grow" style="margin:0">Post to Instagram</h2><button class="icon" data-act="close">✕</button></div>
+  <p class="small muted">${e_(it.title || 'This video')}. Instagram doesn't let apps fill in the caption, so it gets copied for you to paste.</p>
+  <div class="field" style="background:#0d0d10;border-color:#3a3a42;color:var(--text)">${e_(text) || '<i>No caption</i>'}</div>
+  <div class="step"><span class="sn">1</span><div class="grow"><b>Send the video to Instagram</b>${share}</div></div>
+  <div class="step"><span class="sn">2</span><div class="grow"><b>Check the account, then share</b><p class="small acctcheck">⚠ Instagram opens on whichever account you used last. Before you share, check that ${who} is selected at the top of the post screen (tap the name there to switch).</p></div></div>
+  <div class="step"><span class="sn">3</span><div class="grow"><b>Done?</b><p class="small muted">Marking it posted moves it out of the queue and counts as today's post, so the auto-poster won't post again today.</p><button class="btn wide" data-act="ig-mark-posted" data-id="${id}">Mark as posted on Instagram</button></div></div>
+  ${did ? `<p class="small muted center" style="margin-top:12px">Other ways: <a class="link" href="${A.dlUrl(did)}" target="_blank" rel="noopener">download</a> · <a class="link" href="${A.viewUrl(did)}" target="_blank" rel="noopener">open in Drive</a> · <button class="link" data-act="ig-copy-open" data-id="${id}">copy caption + open Instagram camera</button></p>` : ''}`);
 }
 
 /* ---------- setup + settings ---------- */
@@ -540,8 +582,15 @@ function act(a, t, ev) {
     case 'ig-stats-now': saveCfg({statsNow: Date.now()}); A.flash('Stats refresh on the next run, within the hour.'); break;
     case 'ig-archive': archive(); break;
     case 'ig-manual': manualSheet(id); break;
+    case 'ig-prep': prepVideo(id); break;
+    case 'ig-share': { const it = items.get(id), pr = prepared.get(id); if (!it || !pr || !pr.file) break; const text = A.fullText(it);
+      // Copy and share in the same tap: phones only allow both straight after a press.
+      if (text) navigator.clipboard.writeText(text).catch(() => {});
+      navigator.share({files: [pr.file]}).then(() => A.flash('Sent. Paste the caption in Instagram.')).catch(err => { if (err && err.name !== 'AbortError') A.flash('Couldn\'t open the share sheet: ' + err.name); });
+      break; }
     case 'ig-copy-open': { const it = items.get(id); if (!it) break; const text = A.fullText(it);
-      const open = () => { window.open('https://www.instagram.com/', '_blank', 'noopener'); };
+      // On a phone, instagram://camera lands on the create screen (swipe to Reel); elsewhere the website.
+      const open = () => { if (touch) location.href = 'instagram://camera'; else window.open('https://www.instagram.com/', '_blank', 'noopener'); };
       if (!text) { open(); break; }
       navigator.clipboard.writeText(text).then(() => { A.flash('Caption copied. Paste it in Instagram.'); open(); }, () => { A.copyText(text, t); setTimeout(open, 400); });
       break; }
