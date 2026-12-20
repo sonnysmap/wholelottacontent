@@ -76,8 +76,6 @@ const initial = i => (acctName(i).replace(/^@/, '').trim()[0] || String(i + 1)).
 const queueOf = a => [...posts.values()].filter(p => p.acct === a && !p.posted).sort((x, y) => (x.order || 0) - (y.order || 0));
 const postedOf = a => [...posts.values()].filter(p => p.acct === a && p.posted).sort((x, y) => y.posted - x.posted);
 const postedToday = a => postedOf(a).filter(p => dayOf(p.posted) === today());
-const STAR = (c = 'star') => `<svg class="${c}" viewBox="0 0 100 100" aria-hidden="true"><use href="#i-star"/></svg>`;
-const STOP = '<svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-stop"/></svg>';
 const label = p => p.title || (p.caption || '').split('\n')[0].slice(0, 60) || 'Untitled post';
 
 async function copyText(text, btn) {
@@ -93,85 +91,120 @@ async function copyText(text, btn) {
 
 /* ---------- sheet ---------- */
 function openSheet(html, after) { const s = $('sheet'), c = s.querySelector('.sheet-card'); c.innerHTML = html; s.hidden = false; c.scrollTop = 0; if (after) after(c); }
-function closeSheet() { $('sheet').hidden = true; }
+function closeSheet() { $('sheet').hidden = true; $('sheet').querySelector('.sheet-card').innerHTML = ''; }
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 
 /* ---------- render ---------- */
+const TV_STYLES = ['wood', 'silver', 'black', 'beige'];
+const DEVICES = ['iphone', 'nokia', 'camera', 'flip', 'cordless', 'slab'];
+const clock = () => { const d = new Date(); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+setInterval(() => document.querySelectorAll('[data-clock]').forEach(el => el.textContent = clock()), 1000);
+
+// A screen: the video's thumbnail, or a green screen until there is one. CCTV-style overlay on top.
+function screen(p, a, opts = {}) {
+  const id = p && driveId(p.drive);
+  let osd = '';
+  if (opts.osd !== false) {
+    const st = opts.state === 'posted' ? '<span class="osd tr ok">POSTED ✓</span>' : opts.state === 'empty' ? '<span class="osd tr">NO SIGNAL</span>' : '<span class="osd tr rec">● REC</span>';
+    osd = `<span class="osd tl">CAM 0${a + 1} ${esc(acctName(a))}</span>${st}<span class="osd bl" data-clock>${clock()}</span>${opts.play && id ? `<span class="osd br">▶ PLAY</span>` : ''}`;
+  }
+  return `<div class="scr${id ? '' : ' green'}${opts.state === 'posted' ? ' off' : ''}" ${opts.play && id ? `data-act="play" data-id="${p.id}" role="button" aria-label="Play video"` : ''}>${id ? `<img alt="" loading="lazy" src="${thumbUrl(id)}" data-thumb>` : ''}${osd}<i class="lines"></i><i class="glare"></i></div>`;
+}
+function tv(a, inner) {
+  return `<div class="tv tv-${TV_STYLES[a % 4]}"><div class="bezel">${inner}</div><div class="side"><i class="knob"></i><i class="knob sm"></i><i class="grille"></i></div></div>`;
+}
+function device(p, i, a) {
+  const kind = DEVICES[i % DEVICES.length];
+  return `<div class="dev dev-${kind}"><div class="body">${kind === 'camera' ? '<i class="lens"></i>' : ''}${screen(p, a, {osd: false})}${kind === 'nokia' || kind === 'cordless' || kind === 'flip' ? '<i class="keys"></i>' : ''}${kind === 'iphone' ? '<i class="home"></i>' : ''}</div></div>`;
+}
+
 function tabs() {
-  const items = [{v: 'today', html: STAR() + '<span class="lbl">Today</span>'}]
-    .concat([0, 1, 2, 3].map(i => ({v: 'a' + i, html: `<span class="av a${i}">${esc(initial(i))}</span><span class="lbl">${esc(acctName(i))}</span>`})));
+  const items = [{v: 'today', html: '<span class="ch">TV</span><span class="lbl">Today</span>'}]
+    .concat([0, 1, 2, 3].map(i => ({v: 'a' + i, html: `<span class="ch">CH${i + 1}</span><span class="lbl">${esc(acctName(i))}</span>`})));
   $('tabs').innerHTML = items.map(t => `<button data-go="${t.v}" class="${view === t.v ? 'on' : ''}">${t.html}</button>`).join('');
 }
 function go(v) { view = v; try { localStorage.setItem('cq-view', v); } catch (e) {} showPosted = false; render(); window.scrollTo(0, 0); }
 let rt;
-function softRender() { clearTimeout(rt); rt = setTimeout(() => { if ($('sheet').hidden && !document.activeElement.matches('input:not([type=checkbox]),textarea,select')) render(); }, 60); }
+function softRender() { clearTimeout(rt); rt = setTimeout(() => { if ($('sheet').hidden && !document.activeElement.matches('input:not([type=checkbox]),textarea,select') && !document.querySelector('main iframe')) render(); }, 60); }
 function render() {
   if (!store) return;
   tabs();
   const m = $('main');
-  if (!loaded) { m.innerHTML = '<p class="empty">Loading your queue…</p>'; return; }
+  if (!loaded) { m.innerHTML = '<p class="empty">TUNING IN…</p>'; return; }
   if (view === 'today') vToday(m); else vAcct(m, +view.slice(1) || 0);
 }
 
-function videoBlock(p) {
+function videoButtons(p) {
   const id = driveId(p.drive);
-  if (!id) return `<div class="vid"><div class="thumb">🎬</div><div class="grow"><span class="warn small">No video link yet</span><button class="btn sm plain" data-act="edit" data-id="${p.id}">Add Drive link</button></div></div>`;
-  return `<div class="vid"><a class="thumb" href="${viewUrl(id)}" target="_blank" rel="noopener"><img alt="" loading="lazy" src="${thumbUrl(id)}" data-thumb></a>
-  <div class="grow"><a class="btn sm brick" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl">↓ Download video</a>
-  <a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div></div>`;
+  if (!id) return `<div class="row vbtns"><span class="warn small">No video link yet</span><button class="btn sm" data-act="edit" data-id="${p.id}">Add Drive link</button></div>`;
+  return `<div class="vbtns"><a class="btn sm hot" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl">↓ Download</a><a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div>`;
 }
+// The post details, lit up like a film projection on a dark wall.
 function postCard(p, opts = {}) {
   const posted = !!p.posted;
-  return `<div class="post${posted ? ' done' : ''}">
-  <div class="head"><span class="av a${p.acct}">${esc(initial(p.acct))}</span><div class="grow"><b>${esc(acctName(p.acct))}</b><div class="small muted">${esc(label(p))}${opts.left != null ? ` · ${opts.left} in queue` : ''}</div></div>
+  return `<div class="proj${posted ? ' done' : ''}">
+  <div class="head"><div class="grow"><b>CH${p.acct + 1} · ${esc(acctName(p.acct))}</b><div class="small">${esc(label(p))}${opts.left != null ? ` · ${opts.left} in queue` : ''}</div></div>
   <button class="icon" data-act="edit" data-id="${p.id}" aria-label="Edit">✎</button></div>
-  ${videoBlock(p)}
-  <div class="field${p.caption ? '' : ' missing'}"><div class="lab">Caption<button class="copy" data-act="copy" data-what="caption" data-id="${p.id}">Copy</button></div>${p.caption ? esc(p.caption) : 'No caption yet'}</div>
-  <div class="field tags${p.tags ? '' : ' missing'}"><div class="lab">Hashtags<button class="copy" data-act="copy" data-what="tags" data-id="${p.id}">Copy</button></div>${p.tags ? esc(p.tags) : 'No hashtags yet'}</div>
-  <button class="btn wide lilac" data-act="copy" data-what="all" data-id="${p.id}">Copy caption + hashtags</button>
+  ${videoButtons(p)}
+  <div class="field${p.caption ? '' : ' missing'}"><div class="lab">CAPTION<button class="copy" data-act="copy" data-what="caption" data-id="${p.id}">COPY</button></div>${p.caption ? esc(p.caption) : 'No caption yet'}</div>
+  <div class="field tags${p.tags ? '' : ' missing'}"><div class="lab">HASHTAGS<button class="copy" data-act="copy" data-what="tags" data-id="${p.id}">COPY</button></div>${p.tags ? esc(p.tags) : 'No hashtags yet'}</div>
+  <button class="btn wide hot" data-act="copy" data-what="all" data-id="${p.id}">Copy caption + hashtags</button>
   <label class="check"><input type="checkbox" data-posted="${p.id}" ${posted ? 'checked' : ''}> ${posted ? 'Posted ' + esc(shortDate(p.posted)) : 'Mark as posted'}</label>
   </div>`;
 }
+function todayState(a) {
+  const q = queueOf(a), done = postedToday(a);
+  if (done.length) return {state: 'posted', p: done[0], next: q[0]};
+  if (q.length) return {state: 'live', p: q[0], left: q.length};
+  return {state: 'empty'};
+}
 
 function vToday(m) {
-  const any = posts.size > 0;
-  let html = `<div class="hero">${STAR('bigstar')}<h1>Today</h1></div><p class="lede">${esc(longDate())} · download, copy, post, tick.</p>`;
-  if (!any) html += `<div class="box"><div class="stop">${STOP}<div><h3>Nothing queued yet</h3><p class="small muted" style="margin:0">Add posts to each account with a Google Drive link, a caption and hashtags. Name your accounts in ⋯ first.</p></div></div><button style="margin-top:12px" class="btn sm" data-act="new" data-acct="0">Add a post</button></div>`;
   const doneCount = [0, 1, 2, 3].filter(a => postedToday(a).length).length;
-  if (any) html += `<div class="stats" style="margin:12px 0"><div class="stat"><b>${doneCount}/4</b><span>posted today</span></div><div class="stat"><b>${[0, 1, 2, 3].reduce((n, a) => n + queueOf(a).length, 0)}</b><span>in all queues</span></div><div class="stat"><b>${Math.min(...[0, 1, 2, 3].map(a => queueOf(a).length))}</b><span>days left in shortest queue</span></div></div>`;
-  if (any) [0, 1, 2, 3].forEach(a => {
-    const q = queueOf(a), done = postedToday(a);
-    if (done.length) {
-      html += `<div class="post done"><div class="head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><b>${esc(acctName(a))}</b><div class="small muted">Done for today ✓ ${esc(label(done[0]))}</div></div>
-      <button class="btn sm plain" data-act="unpost" data-id="${done[0].id}">Undo</button></div>
-      ${q.length ? `<button class="link small" data-go="a${a}">Up next: ${esc(label(q[0]))}</button>` : '<span class="warn small type">Queue is empty. Add more posts.</span>'}</div>`;
-    } else if (q.length) html += postCard(q[0], {left: q.length});
-    else html += `<div class="post"><div class="head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><b>${esc(acctName(a))}</b><div class="small warn">Nothing queued. Start something.</div></div><button class="btn sm" data-act="new" data-acct="${a}">Add post</button></div></div>`;
+  const total = [0, 1, 2, 3].reduce((n, a) => n + queueOf(a).length, 0);
+  let html = `<div class="stack">`;
+  [0, 1, 2, 3].forEach(a => {
+    const s = todayState(a);
+    html += `<button class="tvbtn w${a}" data-act="channel" data-acct="${a}" aria-label="${esc(acctName(a))}: ${s.state === 'posted' ? 'posted today' : s.state === 'empty' ? 'nothing queued' : 'ready to post'}">${tv(a, screen(s.p, a, {state: s.state}))}</button>`;
   });
+  html += `<div class="vcr"><span class="led">${doneCount}/4 POSTED</span><span class="slot"></span><span class="led">${total} QUEUED</span></div></div>`;
+  html += `<p class="hint">${posts.size ? 'Tap a screen to post it' : 'Green screens fill up with your videos once you add them'}</p>`;
+  if (!posts.size) html += `<button class="btn wide hot" data-act="new" data-acct="0">Add your first post</button><p class="hint small">Name your four accounts in ⋯ first.</p>`;
   m.innerHTML = html;
+}
+// Tapping a TV on the home screen: that account's post for today.
+function openChannel(a) {
+  const s = todayState(a);
+  let body = `<div class="row"><h2 class="grow">CH${a + 1} · ${esc(acctName(a))}</h2><button class="icon" data-act="close">✕</button></div>`;
+  body += `<div class="sheet-tv">${tv(a, screen(s.p, a, {state: s.state, play: true}))}</div>`;
+  if (s.state === 'live') body += postCard(s.p, {left: s.left});
+  else if (s.state === 'posted') body += `<div class="proj done"><b>Done for today ✓</b><p class="small">${esc(label(s.p))}</p>
+    <div class="row"><button class="btn sm plain" data-act="unpost" data-id="${s.p.id}">Undo posted</button>${s.next ? `<button class="btn sm" data-go="a${a}">Up next: ${esc(label(s.next).slice(0, 24))}</button>` : '<span class="warn small">Queue is empty</span>'}</div></div>`;
+  else body += `<div class="proj"><b>No signal</b><p class="small">Nothing queued for this account yet.</p><button class="btn hot wide" data-act="new" data-acct="${a}">Add a post</button></div>`;
+  openSheet(body);
 }
 
 function vAcct(m, a) {
   const q = queueOf(a), done = postedOf(a), A = accts[a] || DEFAULT_ACCTS[a];
-  let html = `<div class="row acct-head"><span class="av a${a}">${esc(initial(a))}</span><div class="grow"><h1 style="margin:0">${esc(acctName(a))}</h1>${A.handle ? `<div class="small muted">${esc(A.handle)}</div>` : ''}</div><button class="btn sm plain" data-act="acct-edit" data-acct="${a}">Edit account</button></div>
-  <p class="lede" style="margin-top:10px">${q.length} queued${q.length ? ` (that's ${q.length} day${q.length === 1 ? '' : 's'} of posts)` : ''} · ${done.length} posted</p>
-  <div class="row"><button class="btn sm" data-act="new" data-acct="${a}">+ Add post</button><button class="btn sm plain" data-act="bulk" data-acct="${a}">Add several links</button></div>`;
+  let html = `<div class="row acct-head"><div class="grow"><div class="chno">CHANNEL ${a + 1}</div><h1>${esc(acctName(a))}</h1>${A.handle ? `<div class="small muted">${esc(A.handle)}</div>` : ''}</div><button class="btn sm plain" data-act="acct-edit" data-acct="${a}">Edit</button></div>
+  <p class="osdline">${q.length} QUEUED${q.length ? ` = ${q.length} DAY${q.length === 1 ? '' : 'S'} OF POSTS` : ''} · ${done.length} POSTED</p>
+  <div class="row"><button class="btn sm hot" data-act="new" data-acct="${a}">+ Add post</button><button class="btn sm plain" data-act="bulk" data-acct="${a}">Add several links</button></div>`;
   if (q.length) {
-    html += postCard(q[0], {left: q.length});
-    if (q.length > 1) html += `<h2>Up next</h2><div class="list">${q.slice(1).map((p, i) => queueRow(p, i + 1, q.length)).join('')}</div>`;
-  } else html += `<div class="box stop" style="margin-top:18px">${STOP}<div><h3>Nothing queued</h3><p class="small muted" style="margin:0">Add a post or paste a few Drive links to get this account going again.</p></div></div>`;
+    html += `<div class="acct-tv">${tv(a, screen(q[0], a, {play: true}))}</div>` + postCard(q[0], {left: q.length});
+    if (q.length > 1) html += `<h2>Up next</h2><div class="devices">${q.slice(1).map((p, i) => devCell(p, i + 1, q.length, a)).join('')}</div>`;
+  } else html += `<div class="acct-tv">${tv(a, screen(null, a, {state: 'empty'}))}</div><p class="hint">No signal. Add a post or paste a few Drive links.</p>`;
   if (done.length) {
     html += `<h2><button class="link" data-act="toggle-posted">${showPosted ? '▾' : '▸'} Posted (${done.length})</button></h2>`;
-    if (showPosted) html += `<div class="list">${done.slice(0, 100).map(p => `<div class="q"><input type="checkbox" checked data-posted="${p.id}" aria-label="Posted"><button class="body" data-act="edit" data-id="${p.id}"><div class="t">${esc(label(p))}</div><div class="s">Posted ${esc(shortDate(p.posted))}</div></button><button class="copy" data-act="requeue" data-id="${p.id}">Post again</button></div>`).join('')}</div>`;
+    if (showPosted) html += `<div class="list">${done.slice(0, 100).map(p => `<div class="q"><input type="checkbox" checked data-posted="${p.id}" aria-label="Posted"><button class="body" data-act="edit" data-id="${p.id}"><div class="t">${esc(label(p))}</div><div class="s">Posted ${esc(shortDate(p.posted))}</div></button><button class="copy" data-act="requeue" data-id="${p.id}">POST AGAIN</button></div>`).join('')}</div>`;
   }
   m.innerHTML = html;
 }
-function queueRow(p, i, n) {
+function devCell(p, i, n, a) {
   const issues = [!driveId(p.drive) && 'no video', !p.caption && 'no caption'].filter(Boolean);
-  return `<div class="q"><span class="n">${i + 1}</span><input type="checkbox" data-posted="${p.id}" aria-label="Mark posted">
-  <button class="body" data-act="edit" data-id="${p.id}"><div class="t">${esc(label(p))}</div><div class="s">${issues.length ? `<span class="warn">${issues.join(', ')}</span> · ` : ''}${esc(p.tags || '')}</div></button>
-  <div class="mv"><button data-act="up" data-id="${p.id}" aria-label="Move up">▲</button><button data-act="down" data-id="${p.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move down">▼</button></div></div>`;
+  return `<div class="cell"><button class="devbtn" data-act="edit" data-id="${p.id}" aria-label="Edit ${esc(label(p))}">${device(p, i - 1, a)}</button>
+  <div class="cap"><span class="n">#${i + 1}</span> ${esc(label(p))}${issues.length ? `<br><span class="warn">${issues.join(', ')}</span>` : ''}</div>
+  <div class="mv"><button data-act="up" data-id="${p.id}" aria-label="Move earlier">◀</button><input type="checkbox" data-posted="${p.id}" aria-label="Mark posted"><button data-act="down" data-id="${p.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move later">▶</button></div></div>`;
 }
 
 /* ---------- actions ---------- */
@@ -279,6 +312,8 @@ document.addEventListener('click', e => {
     case 'copy': { e.preventDefault(); const p = posts.get(id); if (!p) break; const txt = t.dataset.what === 'caption' ? p.caption : t.dataset.what === 'tags' ? p.tags : fullText(p);
       if (!txt) { flash('Nothing to copy yet'); break; } copyText(txt, t); break; }
     case 'edit': editPost(id); break;
+    case 'channel': openChannel(+t.dataset.acct || 0); break;
+    case 'play': { const p = posts.get(id), did = p && driveId(p.drive); if (!did) break; t.innerHTML = `<iframe src="https://drive.google.com/file/d/${did}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe><i class="lines"></i>`; t.removeAttribute('data-act'); break; }
     case 'new': editPost(null, +t.dataset.acct || 0); break;
     case 'bulk': bulkAdd(+t.dataset.acct || 0); break;
     case 'bulk-do': doBulk(); break;
@@ -296,7 +331,7 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.posted) setPosted(t.dataset.posted, t.checked); });
-document.addEventListener('error', e => { const t = e.target; if (t && t.dataset && 'thumb' in t.dataset) { const box = t.parentNode; t.remove(); box.textContent = '▶'; } }, true);
+document.addEventListener('error', e => { const t = e.target; if (t && t.dataset && 'thumb' in t.dataset) { const box = t.parentNode; t.remove(); box.classList.add('green'); } }, true);
 
 /* ---------- boot ---------- */
 function loginScreen() {
