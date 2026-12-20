@@ -77,6 +77,7 @@ const acctName = i => (accts[i] || DEFAULT_ACCTS[i]).name || 'Account ' + (i + 1
 const initial = i => (acctName(i).replace(/^@/, '').trim()[0] || String(i + 1)).toUpperCase();
 const queueOf = a => [...posts.values()].filter(p => p.acct === a && !p.posted).sort((x, y) => (x.order || 0) - (y.order || 0));
 const postedOf = a => [...posts.values()].filter(p => p.acct === a && p.posted).sort((x, y) => y.posted - x.posted);
+const totalOf = a => [...posts.values()].filter(p => p.acct === a).length;
 const postedToday = a => postedOf(a).filter(p => dayOf(p.posted) === today());
 const label = p => p.title || (p.caption || '').split('\n')[0].slice(0, 60) || 'Untitled post';
 
@@ -109,7 +110,7 @@ function screen(p, a, opts = {}) {
   let osd = '';
   if (opts.osd !== false) {
     const st = opts.state === 'posted' ? '<span class="osd tr ok">POSTED ✓</span>' : opts.state === 'empty' ? '<span class="osd tr">NO SIGNAL</span>' : '<span class="osd tr rec">● REC</span>';
-    osd = `<span class="osd tl">CAM 0${a + 1} ${esc(acctName(a))}</span>${st}<span class="osd bl" data-clock>${clock()}</span>${opts.play && id ? `<span class="osd br">▶ PLAY</span>` : ''}`;
+    osd = `<span class="osd tl">CAM 0${a + 1} ${esc(acctName(a))}</span>${st}<span class="osd bl" data-clock>${clock()}</span>${opts.play && id ? `<span class="osd br">▶ PLAY</span>` : opts.count ? `<span class="osd br">${opts.count}</span>` : ''}`;
   }
   return `<div class="scr${id ? '' : ' green'}${opts.state === 'posted' ? ' off' : ''}" ${opts.play && id ? `data-act="play" data-id="${p.id}" role="button" aria-label="Play video"` : ''}>${id ? `<img alt="" loading="lazy" src="${thumbUrl(id)}" data-thumb>` : ''}${osd}<i class="lines"></i><i class="glare"></i></div>`;
 }
@@ -168,7 +169,7 @@ function vToday(m) {
   let html = `<div class="stack">`;
   IDX.forEach(a => {
     const s = todayState(a);
-    html += `<button class="tvbtn w${a}" data-act="channel" data-acct="${a}" aria-label="${esc(acctName(a))}: ${s.state === 'posted' ? 'posted today' : s.state === 'empty' ? 'nothing queued' : 'ready to post'}">${tv(a, screen(s.p, a, {state: s.state}))}</button>`;
+    html += `<button class="tvbtn w${a}" data-act="channel" data-acct="${a}" aria-label="${esc(acctName(a))}: ${s.state === 'posted' ? 'posted today' : s.state === 'empty' ? 'nothing queued' : 'ready to post'}">${tv(a, screen(s.p, a, {state: s.state, count: `${queueOf(a).length}/${totalOf(a)} LEFT`}))}</button>`;
   });
   html += `<div class="vcr"><span class="led">${doneCount}/${NA} POSTED</span><span class="slot"></span><span class="led">${total} QUEUED</span></div></div>`;
   html += `<p class="hint">${posts.size ? 'Tap a screen to post it' : 'Green screens fill up with your videos once you add them'}</p>`;
@@ -190,16 +191,13 @@ function openChannel(a) {
 function vAcct(m, a) {
   const q = queueOf(a), done = postedOf(a), A = accts[a] || DEFAULT_ACCTS[a];
   let html = `<div class="row acct-head"><div class="grow"><div class="chno">CHANNEL ${a + 1}</div><h1>${esc(acctName(a))}</h1>${A.handle ? `<div class="small muted">${esc(A.handle)}</div>` : ''}</div><button class="btn sm plain" data-act="acct-edit" data-acct="${a}">Edit</button></div>
-  <p class="osdline">${q.length} QUEUED${q.length ? ` = ${q.length} DAY${q.length === 1 ? '' : 'S'} OF POSTS` : ''} · ${done.length} POSTED</p>
+  <div class="counts"><div><b>${totalOf(a)}</b><span>videos total</span></div><div><b>${q.length}</b><span>left to post</span></div><div><b>${done.length}</b><span>posted</span></div></div>
   <div class="row"><button class="btn sm hot" data-act="new" data-acct="${a}">+ Add post</button><button class="btn sm plain" data-act="bulk" data-acct="${a}">Add several links</button></div>`;
   if (q.length) {
     html += `<div class="acct-tv">${tv(a, screen(q[0], a, {play: true}))}</div>` + postCard(q[0], {left: q.length});
     if (q.length > 1) html += `<h2>Up next</h2><div class="devices">${q.slice(1).map((p, i) => devCell(p, i + 1, q.length, a)).join('')}</div>`;
   } else html += `<div class="acct-tv">${tv(a, screen(null, a, {state: 'empty'}))}</div><p class="hint">No signal. Add a post or paste a few Drive links.</p>`;
-  if (done.length) {
-    html += `<h2><button class="link" data-act="toggle-posted">${showPosted ? '▾' : '▸'} Posted (${done.length})</button></h2>`;
-    if (showPosted) html += `<div class="list">${done.slice(0, 100).map(p => `<div class="q"><input type="checkbox" checked data-posted="${p.id}" aria-label="Posted"><button class="body" data-act="edit" data-id="${p.id}"><div class="t">${esc(label(p))}</div><div class="s">Posted ${esc(shortDate(p.posted))}</div></button><button class="copy" data-act="requeue" data-id="${p.id}">POST AGAIN</button></div>`).join('')}</div>`;
-  }
+  if (done.length) html += `<p class="hint small"><button class="link" data-act="archive" data-acct="${a}">${done.length} posted video${done.length === 1 ? '' : 's'} in the archive</button></p>`;
   m.innerHTML = html;
 }
 function devCell(p, i, n, a) {
@@ -283,6 +281,16 @@ function editAcct(a) {
   });
 }
 
+/* ---------- archive ---------- */
+function openArchive(only) {
+  const list = IDX.filter(a => only == null || a === only);
+  const any = list.some(a => postedOf(a).length);
+  openSheet(`<div class="row"><h2 class="grow">Archive</h2><button class="icon" data-act="close">✕</button></div>
+  <p class="small muted">Everything you've posted. Nothing gets deleted. Tap one to see it, or put it back in the queue.</p>
+  ${only != null ? `<button class="link small" data-act="archive">Show all accounts</button>` : ''}
+  ${any ? list.map(a => { const d = postedOf(a); return d.length ? `<h2>CH${a + 1} · ${esc(acctName(a))} <span class="muted">(${d.length})</span></h2><div class="devices arch">${d.map((p, i) => `<div class="cell"><button class="devbtn" data-act="edit" data-id="${p.id}" aria-label="${esc(label(p))}">${device(p, i, a)}</button><div class="cap">${esc(label(p))}<br><span class="muted">Posted ${esc(shortDate(p.posted))}</span></div><button class="copy" data-act="unarchive" data-id="${p.id}">BACK TO QUEUE</button></div>`).join('')}</div>` : ''; }).join('') : '<p class="empty">Nothing posted yet</p>'}`);
+}
+
 /* ---------- settings ---------- */
 function openMenu() {
   const cloud = store && !store.local;
@@ -291,10 +299,25 @@ function openMenu() {
   <p class="small muted" style="margin:4px 0 8px">${cloud ? 'Captions and hashtags work offline and sync when you\'re back online. Downloading videos needs internet.' : 'Sign in with your MAP account to sync between your phone and laptop.'}</p>
   ${cloud ? '<button class="btn sm plain" data-act="signout">Sign out</button>' : (window.PBFB ? '<button class="btn sm" data-act="to-login">Sign in to sync</button>' : '')}</div>
   <h2>Accounts</h2>${IDX.map(i => `<button class="item" data-act="acct-edit" data-acct="${i}" style="margin-bottom:6px"><div class="row"><span class="av a${i}">${esc(initial(i))}</span><div class="grow"><div class="t">${esc(acctName(i))}</div><div class="s">${esc(accts[i].handle || 'No handle')} · ${esc(accts[i].tags || 'no default hashtags')}</div></div></div></button>`).join('')}
+  <h2>Archive</h2><button class="item" data-act="archive"><div class="t">Posted videos (${IDX.reduce((n, a) => n + postedOf(a).length, 0)})</div><div class="s">${IDX.map(a => `${esc(acctName(a))} ${postedOf(a).length}/${totalOf(a)}`).join(' · ')}</div></button>
+  <h2>Lock</h2><div class="box" id="lockBox"><p class="small muted" style="margin:0">Checking this device…</p></div>
   <h2>Downloading from Drive</h2><p class="small muted">The Download button works best when your videos folder in Drive is shared as "Anyone with the link can view". If it isn't, use Open in Drive and download from there. On iPhone, to get a video into Photos for TikTok, open it in the Drive app, tap ⋮ → Send a copy → Save video.</p>
   <h2>Backup</h2><button class="btn sm plain" data-act="export">Download everything (JSON)</button>
   ${window.CQ_RULES_BLOCKED ? rulesHelp() : ''}
-  <p class="small muted" style="margin-top:20px">wholelottacontent · data lives in your Firebase under users/&lt;you&gt;/cq_*</p>`);
+  <p class="small muted" style="margin-top:20px">wholelottacontent · data lives in your Firebase under users/&lt;you&gt;/cq_*</p>`, lockBox);
+}
+async function lockBox(el) {
+  const box = el.querySelector('#lockBox'), L = window.WLC_LOCK; if (!box) return;
+  if (!L || !(await L.available())) { box.innerHTML = '<p class="small muted" style="margin:0">This device doesn\'t support Face ID or passkeys in the browser.</p>'; return; }
+  const draw = () => { box.innerHTML = `<b>${L.isOn() ? '🔒 ' + (L.name === 'Face ID' ? 'Face ID' : 'Passkey') + ' lock is on' : '🔓 No lock on this device'}</b>
+    <p class="small muted" style="margin:4px 0 10px">${L.isOn() ? 'The app asks for it when you open it, and again after 5 minutes away.' : L.name === 'Face ID' ? 'Ask for Face ID every time you open the app on this phone.' : 'Ask for Touch ID, Windows Hello or your passkey when you open the app on this computer.'}</p>
+    <button class="btn sm ${L.isOn() ? 'plain' : 'hot'}" id="lockTgl">${L.isOn() ? 'Turn off' : 'Turn on ' + (L.name === 'Face ID' ? 'Face ID' : 'passkey lock')}</button>`;
+    box.querySelector('#lockTgl').addEventListener('click', async () => {
+      try { if (L.isOn()) { if (await L.disable()) flash('Lock turned off'); } else if (await L.enable()) flash('Locked. You\'ll need ' + (L.name === 'Face ID' ? 'Face ID' : 'your passkey') + ' to open it.'); }
+      catch (e) { if (!e || e.name !== 'NotAllowedError') flash('Couldn\'t change the lock: ' + (e && e.name || e)); }
+      draw();
+    }); };
+  draw();
 }
 function rulesHelp() { return `<h2>Sync is blocked</h2><p class="small">Your Firestore rules don't allow these collections yet. In the Firebase console → Firestore → Rules, make sure you have:</p><pre class="box small" style="white-space:pre-wrap">match /users/{uid}/{doc=**} {\n  allow read, write: if request.auth != null && request.auth.uid == uid;\n}</pre>`; }
 function doExport() {
@@ -326,13 +349,14 @@ document.addEventListener('click', e => {
     case 'down': move(id, 1); break;
     case 'unpost': setPosted(id, false); break;
     case 'requeue': { const p = posts.get(id); if (!p) break; savePost({...p, id: uid(), posted: null, order: nextOrder(p.acct), created: Date.now()}); flash('Added again to the end of the queue'); break; }
-    case 'toggle-posted': showPosted = !showPosted; render(); break;
+    case 'archive': openArchive(t.dataset.acct != null ? +t.dataset.acct : null); break;
+    case 'unarchive': { const p = posts.get(id); if (!p) break; patchPost(id, {posted: null, order: Math.min(...queueOf(p.acct).map(x => x.order || 0), Date.now()) - 1}); flash('Back at the front of the queue'); openArchive(); break; }
     case 'signout': window.PBFB.signOut().then(() => { localStorage.removeItem('cq-mode'); location.reload(); }); break;
     case 'to-login': localStorage.removeItem('cq-mode'); location.reload(); break;
     case 'export': doExport(); break;
   }
 });
-document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.posted) setPosted(t.dataset.posted, t.checked); });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset && t.dataset.posted) { if (t.closest('#sheet')) closeSheet(); setPosted(t.dataset.posted, t.checked); } });
 document.addEventListener('error', e => { const t = e.target; if (t && t.dataset && 'thumb' in t.dataset) { const box = t.parentNode; t.remove(); box.classList.add('green'); } }, true);
 
 /* ---------- boot ---------- */
@@ -361,13 +385,31 @@ function start(s) {
     posts.clear(); snap.docs.forEach(d => posts.set(d.id, {id: d.id, ...d.data()}));
     if (!snap.fromCache || snap.docs.length) loaded = true;
     if (!s.local) $('sync').textContent = snap.fromCache ? 'Offline' : 'Synced';
+    if (!snap.fromCache) { seedState.posts = true; maybeSeed(); }
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => {
+    if (!snap.fromCache) { seedState.meta = true; seedState.done = snap.docs.some(d => d.id === 'seed' && (d.data().v || 0) >= SEED_V); }
     snap.docs.forEach(d => { if (d.id === 'accounts') { const l = d.data().list || []; accts = DEFAULT_ACCTS.map((x, i) => { const y = {...x, ...(l[i] || {})}; if (/^Account \d$/.test(y.name || '')) { y.name = x.name; if (!y.handle) y.handle = x.handle; } return y; }); } });
+    maybeSeed();
     softRender();
   }, () => {});
   setTimeout(() => { if (!loaded) { loaded = true; render(); } }, 6000);
+}
+
+// Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
+const SEED_V = 1, seedState = {posts: false, meta: false, done: false};
+function maybeSeed() {
+  if (!seedState.posts || !seedState.meta || seedState.done || !window.CQ_SEED) return;
+  seedState.done = true;
+  const have = new Set([...posts.values()].map(p => driveId(p.drive)).filter(Boolean));
+  const ord = {}; IDX.forEach(a => ord[a] = nextOrder(a));
+  let n = 0;
+  window.CQ_SEED.forEach(x => { if (have.has(driveId(x.drive))) return; have.add(driveId(x.drive));
+    const p = {id: uid(), acct: x.acct, drive: x.drive, title: x.title || '', caption: x.caption || '', tags: normTags(x.tags), posted: null, order: ord[x.acct]++, created: Date.now()};
+    posts.set(p.id, {...p, updated: Date.now()}); w(store.set(COL.posts + '/' + p.id, clean({...p, updated: Date.now()}))); n++; });
+  w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n}));
+  if (n) { flash(`Loaded ${n} videos from your Drive folder`); render(); }
 }
 
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());

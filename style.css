@@ -190,3 +190,20 @@ label.f{display:block;font:18px var(--vt);letter-spacing:.05em;text-transform:up
 .login .btn{width:100%}
 kbd{font:600 12px Figtree;background:#222;border-radius:4px;padding:1px 5px}
 @media (prefers-reduced-motion:reduce){body::after,.osd.rec{animation:none}}
+
+/* per-account counts */
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}
+.counts div{background:#0a0806;border:1px solid #3c342c;border-radius:6px;padding:8px 6px 6px;text-align:center}
+.counts b{display:block;font:34px/1 var(--vt);color:var(--amber);text-shadow:0 0 8px rgba(242,180,90,.55);font-weight:400}
+.counts span{font:15px/1.1 var(--vt);color:var(--soft);letter-spacing:.04em;text-transform:uppercase}
+.devices.arch{grid-template-columns:repeat(3,1fr)}
+.cell .copy{font-size:14px;padding:5px 8px 4px}
+/* lock screen */
+#wlclock{position:fixed;inset:0;z-index:100;background:var(--night);display:grid;place-items:center;padding:24px}
+#wlclock[hidden]{display:none}
+#wlclock .lbox{width:min(340px,100%);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+#wlclock .wlc.big{margin:0 auto 4px}
+#wlclock .lscr{position:relative;width:100%;aspect-ratio:4/3;border-radius:14%/12%;overflow:hidden;background:radial-gradient(120% 100% at 50% 45%,#5df08a,var(--chroma) 45%,#2bb85a);box-shadow:0 0 0 10px #2a2521,0 0 0 12px #3a322b,0 0 30px rgba(62,224,111,.3);display:grid;place-items:center;margin:8px 0 14px}
+#wlclock .lscr span{font:40px var(--vt);letter-spacing:.2em;color:#06260f;animation:blink 1.4s steps(2) infinite}
+#wlclock .lscr .lines{position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
+#wlclock .link{color:var(--soft)}

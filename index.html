@@ -25,7 +25,9 @@
 <div id="toast" role="status"><span id="tmsg"></span><button id="tundo">Undo</button></div>
 <script src="config.js"></script>
 <script src="vendor.js"></script>
+<script src="seed.js"></script>
 <script src="app.js"></script>
+<script src="lock.js"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if(navigator.serviceWorker.controller){let r=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r){r=1;location.reload()}})}}</script>
 </body>
 </html>
