@@ -22,7 +22,8 @@ const DRY = process.env.DRY_RUN === '1';
 const RUN_URL = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : '';
 
 const sa = process.env.FIREBASE_SERVICE_ACCOUNT;
-if (!sa) { console.log('FIREBASE_SERVICE_ACCOUNT secret is missing. Add it in the repo: Settings → Secrets and variables → Actions.'); process.exit(1); }
+// Not set up yet: exit quietly so GitHub doesn't email a failure every hour.
+if (!sa) { console.log('::notice::IG HUB is not set up yet: add the FIREBASE_SERVICE_ACCOUNT secret (see IG HUB → setup in the app).'); process.exit(0); }
 initializeApp({credential: cert(JSON.parse(sa))});
 const db = getFirestore();
 const mask = s => { if (s && process.env.GITHUB_ACTIONS) console.log('::add-mask::' + s); };
