@@ -515,6 +515,15 @@ function setup() {
       <li>On that system user: <b>Assign assets</b> → <b>Instagram accounts</b> → your account → turn on <b>Full control</b> → Assign. Do the same under <b>Apps</b> for your app.</li>
       <li><b>Generate token</b> → pick your app → expiry <b>Never</b> → tick <code>instagram_basic</code>, <code>instagram_content_publish</code>, <code>instagram_manage_insights</code> → Generate → copy it.</li>
       </ol>
+      <details class="small planb"><summary><b>Plan B:</b> "Unable to add Instagram account"? Use a Facebook Page instead</summary>
+      <ol class="steps">
+      <li>Make a Facebook Page for the account at <a class="link" href="https://www.facebook.com/pages/create" target="_blank" rel="noopener">facebook.com/pages/create</a> (any name, it can stay empty).</li>
+      <li>Link the IG account to it: on the Page, <b>Settings → Linked accounts → Instagram → Connect</b>, and log in to the new IG account.</li>
+      <li>In your app's <b>Permissions and features</b>, also <b>Add</b> <code>pages_show_list</code>, <code>pages_read_engagement</code> and <code>business_management</code>.</li>
+      <li>Open the <a class="link" href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Graph API Explorer</a> → pick your app → <b>Get User Access Token</b> → add the 3 instagram permissions and the 3 above → <b>Generate Access Token</b> → in the popup, tick your Page and IG account.</li>
+      <li>Make it last: copy that token into the <a class="link" href="https://developers.facebook.com/tools/debug/accesstoken/" target="_blank" rel="noopener">Access Token Debugger</a> → <b>Debug</b> → <b>Extend Access Token</b> → copy the new one.</li>
+      <li>Back in the Explorer, paste the extended token in the token box, change the request to <code>me/accounts</code> and press <b>Submit</b>. Copy the <code>access_token</code> next to your Page. That Page token doesn't expire. Paste it below.</li>
+      </ol></details>
       <p class="small muted">Paste it only here, never in a chat. It's saved to your own Firebase.</p>
       <form id="tokf"><input type="password" name="t" placeholder="Paste the token here" autocomplete="off" value=""><button class="btn sm hot" style="margin-top:8px">${has ? 'Replace token' : 'Save token'}</button><p class="small" id="tokmsg">${has ? `✓ Token saved${cfg.username ? ' for @' + e_(cfg.username) : ''} ${ago(cfg.tokenSetAt)}` : ''}</p></form>`)}
     ${step(4, jobOk, 'Let the auto-poster in', `<p class="small">The job on GitHub needs a key to read your IG queue. In Firebase open <a class="link" href="${LINKS.sa}" target="_blank" rel="noopener">Project settings → Service accounts</a> → <b>Generate new private key</b>. Open the file it downloads, copy everything, then on GitHub add a <a class="link" href="${LINKS.secret}" target="_blank" rel="noopener">new secret</a> named <code>FIREBASE_SERVICE_ACCOUNT</code> and paste it in. Delete the downloaded file afterwards.</p>
@@ -530,7 +539,8 @@ async function checkToken(t) {
   let list = [];
   try { list = (await get(`${F}/me/assigned_instagram_accounts?fields=id,username`)).data || []; } catch (e) { if (!e.code || e.code === 190) throw e; }
   if (!list.length) try { list = ((await get(`${F}/me/accounts?fields=instagram_business_account{id,username}`)).data || []).map(p => p.instagram_business_account).filter(Boolean); } catch (e) { if (!e.code || e.code === 190) throw e; }
-  if (!list.length) throw {mine: true, message: 'The token works, but it can\'t see an Instagram account. Assign the IG account to the system user (setup step 3, item 5), then make a new token.'};
+  if (!list.length) try { const pg = await get(`${F}/me?fields=instagram_business_account{id,username}`); if (pg.instagram_business_account) list = [pg.instagram_business_account]; } catch (e) { if (!e.code || e.code === 190) throw e; }
+  if (!list.length) throw {mine: true, message: 'The token works, but it can\'t see an Instagram account. Make sure the IG account is linked to your Facebook Page (or assigned to the system user), then make a new token.'};
   return {username: list[0].username, user_id: list[0].id};
 }
 function wireForms(el) {

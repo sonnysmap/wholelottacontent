@@ -120,6 +120,8 @@ async function whoAmI(token, cfg) {
   try { acct = pick((await g('GET', '/me/assigned_instagram_accounts', {fields: 'id,username'}, token)).data); } catch (e) { if (explain(e).systemic && e.code === 190) throw e; }
   // Facebook login: accounts linked to a Page.
   if (!acct) try { acct = pick(((await g('GET', '/me/accounts', {fields: 'instagram_business_account{id,username}'}, token)).data || []).map(p => p.instagram_business_account)); } catch (e) { if (e.code === 190) throw e; }
+  // Page token (Facebook login): the Page itself is /me.
+  if (!acct) try { const pg = await g('GET', '/me', {fields: 'instagram_business_account{id,username}'}, token); acct = pg.instagram_business_account || null; } catch (e) { if (e.code === 190) throw e; }
   if (!acct && cfg.igUserId) acct = {id: cfg.igUserId};
   if (!acct) throw new IgError({message: 'This token can\'t see any Instagram account.', code: 'NOACCT'});
   const a = await g('GET', '/' + acct.id, {fields: ACCT_FIELDS}, token);
