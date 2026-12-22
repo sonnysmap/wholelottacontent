@@ -45,8 +45,10 @@ export function explain(e) {
   const code = e && e.code, sub = e && e.sub, msg = String(e && e.message || e || '');
   if (code === 190 || /access token|session has expired|OAuthException/i.test(msg) && code !== 'UPLOAD')
     return {msg: 'Instagram rejected the token (it expired or was revoked).', fix: 'Make a new token in your Meta app and paste it in IG HUB → ⋯ → Connection.', systemic: true};
+  if (code === 'NOACCT')
+    return {msg: 'The token works, but it can\'t see your Instagram account.', fix: 'In Business settings → System users, assign the Instagram account to the system user, then make a new token and paste it.', systemic: true};
   if (code === 10 || code === 200 || /permission/i.test(msg))
-    return {msg: 'The Meta app doesn\'t have permission to post.', fix: 'In your Meta app, make sure the token was made with instagram_business_content_publish, then paste a fresh token.', systemic: true};
+    return {msg: 'The Meta app doesn\'t have permission to post.', fix: 'Make a new token with instagram_basic, instagram_content_publish and instagram_manage_insights ticked (plus those permissions added in your Meta app\'s use case), then paste it.', systemic: true};
   if (sub === 2207042 || /publishing limit|limit.*posts/i.test(msg))
     return {msg: 'Instagram\'s daily posting limit was hit.', fix: 'Nothing to do. It posts again tomorrow.', systemic: true};
   if ([4, 17, 32, 613].includes(code))

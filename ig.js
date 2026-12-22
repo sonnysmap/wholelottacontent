@@ -11,6 +11,7 @@ const REPO = 'sonnysmap/wholelottacontent';
 const LINKS = {
   meta: 'https://developers.facebook.com/apps/',
   register: 'https://developers.facebook.com/async/registration/',
+  biz: 'https://business.facebook.com/settings/system-users',
   sa: 'https://console.firebase.google.com/project/themap-b9c29/settings/serviceaccounts/adminsdk',
   secret: `https://github.com/${REPO}/settings/secrets/actions/new`,
   actions: `https://github.com/${REPO}/actions/workflows/ig-autopost.yml`,
@@ -503,15 +504,34 @@ function setup() {
     A.openSheet(`<div class="row"><h2 class="grow" style="margin:0">Connect Instagram</h2><button class="icon" data-act="close">✕</button></div>
     <p class="small muted">One-time setup, about 15 minutes. Do it on your laptop: the Meta and Firebase pages are easier there.</p>
     ${step(1, has, 'Make the new account a Creator account', `<p class="small">In Instagram: Profile → ☰ → <i>Account type and tools</i> → <i>Switch to professional account</i> → pick <b>Creator</b>. It's free and changes nothing people see, apart from a category label you can hide.</p>`)}
-    ${step(2, has, 'Create a Meta developer app', `<p class="small">First sign up as a Meta developer: open <a class="link" href="${LINKS.register}" target="_blank" rel="noopener">Meta for Developers</a> → <b>Get Started</b> (top right) → log in with Facebook and finish the short sign-up (it may ask to verify your phone or email). If a link just shows Meta's "Social technologies" home page, it means this step isn't done yet.</p>
-      <p class="small">Then open <a class="link" href="${LINKS.meta}" target="_blank" rel="noopener">My Apps</a> → <b>Create app</b> → name it "wholelottacontent" → use case <b>Manage messaging & content on Instagram</b> → skip the business portfolio → Create. It stays in development mode, which is all you need to post to your own account.</p>`)}
-    ${step(3, has, 'Make a token for your IG account', `<p class="small">In the app: <b>Instagram</b> → <b>API setup with Instagram login</b> → under <i>Generate access tokens</i> press <b>Add account</b> and sign in to the new IG account. Then press <b>Generate token</b>, tick the box and copy the long code.</p>
-      <p class="small muted">If it says the account isn't a tester: <i>App roles → Roles → Add people → Instagram Tester</i>, add the username, then accept the invite on instagram.com → Settings → <i>Apps and websites</i> → <i>Tester invites</i>.</p>
+    ${step(2, has, 'Set up the Meta app', `<p class="small">In your app (<a class="link" href="${LINKS.meta}" target="_blank" rel="noopener">My Apps</a>) → <b>Use cases</b> → <b>Customize</b> next to the Instagram use case → <b>Permissions and features</b>. Press <b>Add</b> on <code>instagram_basic</code>, <code>instagram_content_publish</code> and <code>instagram_manage_insights</code> (use the search box if you can't see them).</p>
+      <p class="small">The app needs a <b>business portfolio</b>. If you skipped it: <b>App settings → Basic</b> → <i>Business portfolio</i> → connect or create one (free, it's just a container for your accounts).</p>`)}
+    ${step(3, has, 'Make a token for your IG account', `<p class="small">This uses a "system user", a robot login inside your business portfolio. Its token never expires, so you only do this once.</p>
+      <ol class="small steps">
+      <li>Open <a class="link" href="${LINKS.biz}" target="_blank" rel="noopener">Business settings</a> (pick your portfolio if it asks).</li>
+      <li><b>Accounts → Instagram accounts → Add</b> → log in to the new IG account.</li>
+      <li><b>Accounts → Apps → Add → Connect an app ID</b> → paste your App ID (it's at the top of your app's dashboard).</li>
+      <li><b>Users → System users → Add</b> → name it <i>wlc-poster</i>, role <b>Admin</b>.</li>
+      <li>On that system user: <b>Assign assets</b> → <b>Instagram accounts</b> → your account → turn on <b>Full control</b> → Assign. Do the same under <b>Apps</b> for your app.</li>
+      <li><b>Generate token</b> → pick your app → expiry <b>Never</b> → tick <code>instagram_basic</code>, <code>instagram_content_publish</code>, <code>instagram_manage_insights</code> → Generate → copy it.</li>
+      </ol>
+      <p class="small muted">Paste it only here, never in a chat. It's saved to your own Firebase.</p>
       <form id="tokf"><input type="password" name="t" placeholder="Paste the token here" autocomplete="off" value=""><button class="btn sm hot" style="margin-top:8px">${has ? 'Replace token' : 'Save token'}</button><p class="small" id="tokmsg">${has ? `✓ Token saved${cfg.username ? ' for @' + e_(cfg.username) : ''} ${ago(cfg.tokenSetAt)}` : ''}</p></form>`)}
     ${step(4, jobOk, 'Let the auto-poster in', `<p class="small">The job on GitHub needs a key to read your IG queue. In Firebase open <a class="link" href="${LINKS.sa}" target="_blank" rel="noopener">Project settings → Service accounts</a> → <b>Generate new private key</b>. Open the file it downloads, copy everything, then on GitHub add a <a class="link" href="${LINKS.secret}" target="_blank" rel="noopener">new secret</a> named <code>FIREBASE_SERVICE_ACCOUNT</code> and paste it in. Delete the downloaded file afterwards.</p>
       <p class="small">Then open <a class="link" href="${LINKS.actions}" target="_blank" rel="noopener">IG autopost on GitHub Actions</a> → <b>Run workflow</b> to test it. ${jobOk ? `<b>✓ It checked in ${ago(job.at)}.</b>` : 'This step ticks itself once it has run.'}</p>`)}
     ${step(5, has && !!cfg.time, 'Pick a time', `<form id="timef" class="row"><input type="time" name="time" value="${e_(cfg.time || '18:00')}" style="max-width:150px"><button class="btn sm">Save</button></form><p class="small muted">${e_(tz())}. It goes out within the hour after, since GitHub runs the job hourly.</p>`)}`, el => wireForms(el));
   });
+}
+// Which Instagram account a token reaches. "IG…" tokens are Instagram Login; "EAA…" tokens are Unified/Facebook Login (graph.facebook.com).
+async function checkToken(t) {
+  const get = async u => { const j = await (await fetch(u + (u.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(t))).json(); if (j.error) throw j.error; return j; };
+  if (/^IG/.test(t)) return get(`https://graph.instagram.com/${GV}/me?fields=user_id,username,account_type`);
+  const F = `https://graph.facebook.com/${GV}`;
+  let list = [];
+  try { list = (await get(`${F}/me/assigned_instagram_accounts?fields=id,username`)).data || []; } catch (e) { if (!e.code || e.code === 190) throw e; }
+  if (!list.length) try { list = ((await get(`${F}/me/accounts?fields=instagram_business_account{id,username}`)).data || []).map(p => p.instagram_business_account).filter(Boolean); } catch (e) { if (!e.code || e.code === 190) throw e; }
+  if (!list.length) throw {mine: true, message: 'The token works, but it can\'t see an Instagram account. Assign the IG account to the system user (setup step 3, item 5), then make a new token.'};
+  return {username: list[0].username, user_id: list[0].id};
 }
 function wireForms(el) {
   const A = W(), tf = el.querySelector('#tokf'), tm = el.querySelector('#timef');
@@ -521,9 +541,10 @@ function wireForms(el) {
     if (t.length < 40) { msg.innerHTML = '<span class="warn">That looks too short to be a token.</span>'; return; }
     msg.textContent = 'Checking with Instagram…';
     let user = null;
-    try { const r = await fetch(`https://graph.instagram.com/${GV}/me?fields=user_id,username,account_type&access_token=${encodeURIComponent(t)}`); const j = await r.json(); if (j.error) throw j.error; user = j; }
-    catch (err) { if (err && err.message && err.code) { msg.innerHTML = `<span class="warn">Instagram said: ${e_(err.message)}</span>`; return; } }
-    saveCfg({token: t, tokenSetAt: Date.now(), tokenExp: Date.now() + 60 * 86400e3, tz: tz(), time: cfg.time || '18:00', ...(user ? {username: user.username, igUserId: user.user_id || user.id, accountType: user.account_type || null} : {})});
+    const ig = /^IG/.test(t);
+    try { user = await checkToken(t); }
+    catch (err) { if (err && err.message && (err.code || err.mine)) { msg.innerHTML = `<span class="warn">${err.mine ? '' : 'Instagram said: '}${e_(err.message)}</span>`; return; } }
+    saveCfg({token: t, tokenSetAt: Date.now(), tokenExp: ig ? Date.now() + 60 * 86400e3 : null, tz: tz(), time: cfg.time || '18:00', ...(user ? {username: user.username, igUserId: user.user_id || user.id, accountType: user.account_type || null} : {})});
     A.flash(user ? `Connected to @${user.username}` : 'Token saved. The job checks it on its next run.');
   });
   if (tm) tm.addEventListener('submit', ev => { ev.preventDefault(); if (!tm.time.value) return; saveCfg({time: tm.time.value, tz: tz()}); A.flash(`Posting daily around ${fmtTime(tm.time.value)}`); });
@@ -550,7 +571,7 @@ function menu() {
 }
 function connSheet() {
   sheet(() => W().openSheet(`<div class="row"><h2 class="grow" style="margin:0">Instagram token</h2><button class="icon" data-act="close">✕</button></div>
-  <p class="small">In your Meta app: <b>Instagram</b> → <b>API setup with Instagram login</b> → <b>Generate token</b> next to your account. Copy it and paste it here.</p>
+  <p class="small">In <a class="link" href="https://business.facebook.com/settings/system-users" target="_blank" rel="noopener">Business settings → System users</a>, open <i>wlc-poster</i> → <b>Generate token</b> → your app → expiry Never → tick instagram_basic, instagram_content_publish, instagram_manage_insights. Copy it and paste it here.</p>
   <form id="tokf"><input type="password" name="t" placeholder="Paste the token here" autocomplete="off"><button class="btn sm hot" style="margin-top:8px">Save token</button><p class="small" id="tokmsg"></p></form>
   <p class="small muted"><a class="link" href="${LINKS.meta}" target="_blank" rel="noopener">Open Meta apps ↗</a></p>`, el => wireForms(el)));
 }

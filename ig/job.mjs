@@ -16,7 +16,11 @@ import {join} from 'node:path';
 import {localParts, isDue, buildCaption, explain, driveId, specCheck} from './lib.mjs';
 
 const GV = 'v24.0';
-const G = 'https://graph.instagram.com/' + GV;
+// Two kinds of token work. Instagram Login tokens (start with "IG") talk to graph.instagram.com.
+// Unified / Facebook Login tokens, such as a system-user token from the business portfolio (start with "EAA"), talk to graph.facebook.com.
+let G = 'https://graph.instagram.com/' + GV;
+const isIgToken = t => /^IG/.test(String(t || ''));
+const hostFor = t => (isIgToken(t) ? 'https://graph.instagram.com/' : 'https://graph.facebook.com/') + GV;
 const STATS_EVERY = 6 * 3600e3;
 const DRY = process.env.DRY_RUN === '1';
 const RUN_URL = process.env.GITHUB_RUN_ID ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : '';
@@ -77,7 +81,8 @@ async function runUser(root, cfg) {
   const now = Date.now(), notes = [];
 
   // 1. Who is this token for? (also catches a dead token early)
-  const me = await g('GET', '/me', {fields: 'user_id,username,account_type,followers_count,media_count,profile_picture_url'}, token);
+  G = hostFor(token);
+  const me = await whoAmI(token, cfg);
   const igId = me.user_id || me.id;
   const patch = {};
   if (cfg.igUserId !== igId || cfg.username !== me.username) Object.assign(patch, {igUserId: igId, username: me.username});
@@ -85,7 +90,7 @@ async function runUser(root, cfg) {
 
   // 2. Long-lived tokens last 60 days. Refresh once a day-old token is within 45 days of expiring.
   const setAt = cfg.tokenSetAt || 0;
-  if (now - setAt > 86400e3 && (!cfg.tokenExp || cfg.tokenExp - now < 45 * 86400e3)) {
+  if (isIgToken(token) && now - setAt > 86400e3 && (!cfg.tokenExp || cfg.tokenExp - now < 45 * 86400e3)) {
     try {
       const r = await g('GET', 'https://graph.instagram.com/refresh_access_token', {grant_type: 'ig_refresh_token'}, token);
       if (r.access_token) { mask(r.access_token); token = r.access_token; Object.assign(patch, {token, tokenSetAt: now, tokenExp: now + (r.expires_in || 5184000) * 1000}); notes.push('refreshed token'); }
@@ -103,6 +108,22 @@ async function runUser(root, cfg) {
   const next = nextRun(cfg);
   if (runProblem) { await ig.doc('job').set({at: Date.now(), ok: false, msg: runProblem.msg, fix: runProblem.fix || '', run: RUN_URL, next}); return; }
   await ig.doc('job').set({at: Date.now(), ok: true, msg: notes.length ? 'Job ran: ' + notes.join(', ') + '.' : 'Job ran. Nothing to do yet.', run: RUN_URL, next});
+}
+
+// The Instagram account this token can post to, with follower and post counts.
+const ACCT_FIELDS = 'id,username,followers_count,media_count,profile_picture_url';
+async function whoAmI(token, cfg) {
+  if (isIgToken(token)) return g('GET', '/me', {fields: 'user_id,username,account_type,followers_count,media_count,profile_picture_url'}, token);
+  const pick = list => (list || []).find(a => a && a.id && (!cfg.username || a.username === cfg.username)) || (list || []).find(a => a && a.id);
+  let acct = null;
+  // Unified login / system user: accounts assigned to the token.
+  try { acct = pick((await g('GET', '/me/assigned_instagram_accounts', {fields: 'id,username'}, token)).data); } catch (e) { if (explain(e).systemic && e.code === 190) throw e; }
+  // Facebook login: accounts linked to a Page.
+  if (!acct) try { acct = pick(((await g('GET', '/me/accounts', {fields: 'instagram_business_account{id,username}'}, token)).data || []).map(p => p.instagram_business_account)); } catch (e) { if (e.code === 190) throw e; }
+  if (!acct && cfg.igUserId) acct = {id: cfg.igUserId};
+  if (!acct) throw new IgError({message: 'This token can\'t see any Instagram account.', code: 'NOACCT'});
+  const a = await g('GET', '/' + acct.id, {fields: ACCT_FIELDS}, token);
+  return {...a, user_id: a.id};
 }
 
 function nextRun(cfg) { return cfg.paused ? null : (cfg.time || '18:00'); }
