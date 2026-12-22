@@ -106,6 +106,8 @@ async function runUser(root, cfg) {
   if (posted || !st.at || now - st.at > STATS_EVERY || cfg.statsNow > (st.at || 0)) { await pullStats(root, statsRef, st, me, token, cfg.tz); notes.push('updated stats'); }
 
   const next = nextRun(cfg);
+  // Only counts and steps go to the public log, never names, captions or tokens.
+  console.log(`Run done. Account found: yes. ${notes.length ? 'Did: ' + notes.join(', ') : 'Nothing due yet'}.${runProblem ? ' Problem: ' + runProblem.msg : ''}`);
   if (runProblem) { await ig.doc('job').set({at: Date.now(), ok: false, msg: runProblem.msg, fix: runProblem.fix || '', run: RUN_URL, next}); return; }
   await ig.doc('job').set({at: Date.now(), ok: true, msg: notes.length ? 'Job ran: ' + notes.join(', ') + '.' : 'Job ran. Nothing to do yet.', run: RUN_URL, next});
 }
