@@ -31,19 +31,22 @@ const name = a => a === MAIN ? (cfg.mainName || MAIN_DEFAULT) : W().acctName(a);
 
 // The first numbers Alex sent: read a couple of hours after posting on Dec 22, so they only compare with other early reads.
 const FIRST = [
-  {acct: 0, views: 97, note: 'Under 1,000 for the first time in a while.'},
-  {acct: 1, views: 827, likes: 118, note: 'First post on this account.'},
-  {acct: 2, views: 153, likes: 19, note: 'Up from 0 views the day before.'},
-  {acct: MAIN, views: 249, likes: 25, note: 'Lots of comments, people saying "maybe I\'m just extremely early".'},
+  {acct: MAIN, views: 250, likes: 25, comments: 6, shares: 1, saves: 3, avgWatch: 5.5, full: 5.41, newFollowers: 1, len: 27.13, note: 'Lots of comments, people saying "maybe I\'m just extremely early".'},
+  {acct: 0, views: 97, likes: 4, comments: 0, shares: 1, saves: 2, avgWatch: 2.4, full: 0, newFollowers: 0, len: 21.3, note: 'Under 1,000 for the first time in a while.'},
+  {acct: 2, label: 'Workin Out (J.I.D. cover)', views: 155, likes: 19, comments: 0, shares: 1, saves: 1, avgWatch: 4.5, full: 6.06, newFollowers: 1, len: 14.91, note: 'Workin Out. Up from 0 views the day before.'},
+  {acct: 1, views: 828, likes: 118, comments: 1, shares: 1, saves: 2, avgWatch: 4.9, full: 2.36, newFollowers: 1, len: 26.08, note: 'First post on this account.'},
 ];
+const SEED_V = 2;
 function maybeSeed() {
-  if (!got.cq_tt || !got.cq_ttstat || seed || !W().store) return;
-  seed = {v: 1, at: Date.now()};
+  if (!got.cq_tt || !got.cq_ttstat || (seed && seed.v >= SEED_V) || !W().store) return;
+  seed = {v: SEED_V, at: Date.now()};
   w(W().store.set('cq_tt/seed', seed));
   const day = '2026-12-22', at = Date.parse('2026-12-22T19:21:00Z');
   FIRST.forEach(f => {
+    const had = stats.get('first-' + f.acct);
+    if (had && had.src !== 'chat') return; // you've edited it since
     const p = f.acct === MAIN ? null : [...W().posts.values()].filter(x => x.acct === f.acct && x.posted && W().ymd(new Date(x.posted)) === day).sort((a, b) => b.posted - a.posted)[0];
-    saveStat({id: 'first-' + f.acct, kind: 'post', acct: f.acct, postId: p ? p.id : null, label: p ? vlabel(p) : 'Dec 22 post', day, at, hrs: 2, views: f.views, likes: f.likes, note: f.note, src: 'chat'}, true);
+    saveStat({id: 'first-' + f.acct, kind: 'post', acct: f.acct, postId: p ? p.id : null, day, at, hrs: 2, ...f, label: p ? vlabel(p) : f.label || 'Dec 22 post', src: 'chat'}, true);
   });
 }
 
@@ -86,7 +89,7 @@ function tipsFor(a) {
     else if (lr < 0.04 && last.views >= 300) out.push({k: 'HOOK', t: `Only ${pct(lr)} liked "${last.label}"`, b: 'People saw it but didn\'t react. Open with the best two seconds (the chorus or the drop), and put a line of text on the first frame that says why to keep watching.', lvl: 'warn'});
   }
   if ((cr != null && cr >= 0.02) || /comment/i.test(last.note || '')) out.push({k: 'TALK', t: 'People are commenting: answer them', b: 'Reply to every comment in the first hour, and make a video reply to the best one. Pinning a comment that asks a question ("which song should I flip next?") keeps the thread going. Comments push a video further than likes.'});
-  if (sr != null && sr >= 0.01) out.push({k: 'SHARE', t: `${pct(sr)} shared it`, b: 'Shares are the strongest signal TikTok counts. Make more like this one.'});
+  if (sr != null && sr >= 0.01 && last.shares >= 3) out.push({k: 'SHARE', t: `${pct(sr)} shared it`, b: 'Shares are the strongest signal TikTok counts. Make more like this one.'});
   if (last.avgWatch && last.len) {
     const wr = last.avgWatch / last.len;
     if (wr < 0.35) out.push({k: 'WATCH', t: `People watch ${pct(wr)} of it on average`, b: `Average watch time is ${Math.round(last.avgWatch)}s of ${Math.round(last.len)}s. Cut the intro, start on the hook, and try a shorter cut (under 20 seconds) of the same idea.`, lvl: 'warn'});
@@ -215,7 +218,7 @@ function editStat(id, acct) {
       const d = {acct: +f.acct.value, postId: f.postId.value || null, label: f.label.value.trim() || 'Video', day: f.day.value || A.today(), hrs: +f.hrs.value, note: f.note.value.trim(), kind: 'post'};
       FIELDS.forEach(([k]) => d[k] = num(f[k].value));
       if (d.views == null) { A.flash('Add the views at least'); return; }
-      saveStat({...(id ? s : {}), ...d, id: id || A.uid(), at: id ? s.at : Date.now(), src: id ? s.src : 'typed'});
+      saveStat({...(id ? s : {}), ...d, id: id || A.uid(), at: id ? s.at : Date.now(), src: 'typed'});
       pickAcct = d.acct; A.closeSheet(); A.flash('Saved. Check NOTES for tips.');
     });
   });
