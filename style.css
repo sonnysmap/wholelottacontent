@@ -417,3 +417,12 @@ body.yt .prow input{accent-color:#d3261c}
 .ytdays .chip{display:flex;align-items:center;gap:6px;color:var(--text)}
 .ytdays input{width:18px;height:18px;margin:0;accent-color:#d3261c}
 input[type=time],input[type=datetime-local],input[type=number]{width:100%;font:inherit;color:var(--text);background:#0d0d10;border:1px solid #3a3a42;border-radius:6px;padding:11px 12px;color-scheme:dark}
+/* TikTok STATS + NOTES */
+.chip.tt.on{background:var(--chroma);color:#06260f}
+.numgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:10px}
+.numgrid label{display:flex;flex-direction:column;gap:3px;min-width:0}
+.numgrid span{font:15px/1.1 var(--vt);letter-spacing:.04em;text-transform:uppercase;color:var(--soft)}
+.steps{padding-left:20px;margin:8px 0}
+.steps li{margin:4px 0}
+.tip .k.warn{background:#9d2a20}
+.chart g.early .bar{opacity:.4}

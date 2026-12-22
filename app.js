@@ -130,6 +130,7 @@ function device(p, i, a) {
 function tabs() {
   const items = [{v: 'today', html: '<span class="ch">TV</span><span class="lbl">Today</span>'}]
     .concat(IDX.map(i => ({v: 'a' + i, html: `<span class="ch">CH${i + 1}</span><span class="lbl">${esc(acctName(i))}</span>`})));
+  if (window.TTSTATS) { const n = window.TTSTATS.warnCount(); items.push({v: 'stats', html: '<span class="ch">STATS</span><span class="lbl">Analytics</span>'}, {v: 'notes', html: `<span class="ch">NOTES${n ? `<i class="badge">${n}</i>` : ''}</span><span class="lbl">Fix + tips</span>`}); }
   $('tabs').innerHTML = items.map(t => `<button data-go="${t.v}" class="${view === t.v ? 'on' : ''}">${t.html}</button>`).join('');
 }
 function go(v) { view = v; try { localStorage.setItem('cq-view', v); } catch (e) {} showPosted = false; render(); window.scrollTo(0, 0); }
@@ -142,7 +143,8 @@ function render() {
   if (space === 'yt' && window.YTHUB) { window.YTHUB.render(m, $('tabs')); return; }
   tabs();
   if (!loaded) { m.innerHTML = '<p class="empty">TUNING IN…</p>'; return; }
-  if (view === 'today') vToday(m); else vAcct(m, +view.slice(1) || 0);
+  if ((view === 'stats' || view === 'notes') && window.TTSTATS) window.TTSTATS.render(m, view);
+  else if (view === 'today') vToday(m); else vAcct(m, +view.slice(1) || 0);
 }
 
 // Download through the Drive API (Drive's own download links don't work from inside the app).
@@ -396,6 +398,7 @@ document.addEventListener('click', e => {
   const a = t.dataset.act, id = t.dataset.id;
   if (a && a.startsWith('ig-') && window.IGHUB) { window.IGHUB.act(a, t, e); return; }
   if (a && a.startsWith('yt-') && window.YTHUB) { window.YTHUB.act(a, t, e); return; }
+  if (a && a.startsWith('tt-') && window.TTSTATS) { window.TTSTATS.act(a, t, e); return; }
   switch (a) {
     case 'close': closeSheet(); break;
     case 'dl': if (window.IGHUB && t.dataset.did) { e.preventDefault(); ttDownload(t); } break;
@@ -464,6 +467,7 @@ function start(s) {
     softRender();
   }, () => {});
   if (window.IGHUB) ['cq_ig', 'cq_igq', 'cq_iglog'].forEach(c => s.watch(c, snap => { window.IGHUB.onSnap(c, snap); softRender(); }, () => {}));
+  if (window.TTSTATS) ['cq_tt', 'cq_ttstat'].forEach(c => s.watch(c, snap => { window.TTSTATS.onSnap(c, snap); softRender(); }, () => {}));
   if (window.YTHUB) ['cq_yt', 'cq_ytq'].forEach(c => s.watch(c, snap => { window.YTHUB.onSnap(c, snap); softRender(); }, () => {}));
   setTimeout(() => { if (!loaded) { loaded = true; render(); } }, 6000);
 }
