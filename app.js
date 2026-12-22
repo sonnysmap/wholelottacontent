@@ -18,8 +18,9 @@ const IDX = DEFAULT_ACCTS.map((_, i) => i), NA = IDX.length;
 const posts = new Map();
 let accts = DEFAULT_ACCTS.map(a => ({...a}));
 let store = null, view = 'today', loaded = false, showPosted = false, space = 'tt';
-try { const v = localStorage.getItem('cq-view'); if (v) view = v; if (localStorage.getItem('wlc-space') === 'ig') space = 'ig'; } catch (e) {}
-document.body.classList.toggle('ig', space === 'ig');
+try { const v = localStorage.getItem('cq-view'); if (v) view = v; const sp = localStorage.getItem('wlc-space'); if (sp === 'ig' || sp === 'yt') space = sp; } catch (e) {}
+const paintSpace = () => ['ig', 'yt'].forEach(sp => document.body.classList.toggle(sp, space === sp));
+paintSpace();
 
 /* ---------- local store (no account / offline-only mode) ---------- */
 function localStore() {
@@ -133,11 +134,12 @@ function tabs() {
 }
 function go(v) { view = v; try { localStorage.setItem('cq-view', v); } catch (e) {} showPosted = false; render(); window.scrollTo(0, 0); }
 let rt;
-function softRender() { clearTimeout(rt); rt = setTimeout(() => { if ($('sheet').hidden && !document.activeElement.matches('input:not([type=checkbox]),textarea,select') && !document.querySelector('main iframe')) render(); else if (!$('sheet').hidden && window.IGHUB) window.IGHUB.sheetRefresh(); }, 60); }
+function softRender() { clearTimeout(rt); rt = setTimeout(() => { if ($('sheet').hidden && !document.activeElement.matches('input:not([type=checkbox]),textarea,select') && !document.querySelector('main iframe')) render(); else if (!$('sheet').hidden && space === 'ig' && window.IGHUB) window.IGHUB.sheetRefresh(); }, 60); }
 function render() {
   if (!store) return;
   const m = $('main');
   if (space === 'ig' && window.IGHUB) { window.IGHUB.render(m, $('tabs')); return; }
+  if (space === 'yt' && window.YTHUB) { window.YTHUB.render(m, $('tabs')); return; }
   tabs();
   if (!loaded) { m.innerHTML = '<p class="empty">TUNING IN…</p>'; return; }
   if (view === 'today') vToday(m); else vAcct(m, +view.slice(1) || 0);
@@ -160,17 +162,18 @@ async function ttDownload(btn) {
   try {
     const file = await I.fetchDrive(did, btn.dataset.name, p => { btn.textContent = `Loading… ${p}%`; });
     dls.set(did, {file});
-    if (I.touch && navigator.share) { btn.textContent = '↓ Save video'; btn.classList.add('ready'); flash('Video ready. Tap Save video, then Save Video or TikTok.'); }
+    if (I.touch && navigator.share) { btn.textContent = '↓ Save video'; btn.classList.add('ready'); flash(`Video ready. Tap Save video, then Save Video or ${space === 'yt' ? 'YouTube' : 'TikTok'}.`); }
     else { btn.textContent = '↓ Download'; saveFile(file); }
   } catch (err) {
     dls.delete(did); btn.textContent = '↓ Download';
     openSheet(`<div class="row"><h2 class="grow" style="margin:0">Couldn't download</h2><button class="icon" data-act="close">✕</button></div><p class="small">${err && err.kind ? I.prepHelp(err) : esc(String(err && err.message || err))}</p><a class="btn wide plain" href="${viewUrl(did)}" target="_blank" rel="noopener">Open in Drive instead</a>`);
   }
 }
+const dlLabel = id => dls.get(id) && dls.get(id).file && window.IGHUB && window.IGHUB.touch ? '↓ Save video' : '↓ Download';
 function videoButtons(p) {
   const id = driveId(p.drive);
   if (!id) return `<div class="row vbtns"><span class="warn small">No video link yet</span><button class="btn sm" data-act="edit" data-id="${p.id}">Add Drive link</button></div>`;
-  return `<div class="vbtns"><a class="btn sm hot" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl" data-did="${id}" data-name="${esc(label(p))}">${dls.get(id) && dls.get(id).file && window.IGHUB && window.IGHUB.touch ? '↓ Save video' : '↓ Download'}</a><a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div>`;
+  return `<div class="vbtns"><a class="btn sm hot" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl" data-did="${id}" data-name="${esc(label(p))}">${dlLabel(id)}</a><a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div>`;
 }
 // The post details, lit up like a film projection on a dark wall.
 function postCard(p, opts = {}) {
@@ -182,13 +185,14 @@ function postCard(p, opts = {}) {
   <div class="field${p.caption ? '' : ' missing'}"><div class="lab">CAPTION<button class="copy" data-act="copy" data-what="caption" data-id="${p.id}">COPY</button></div>${p.caption ? esc(p.caption) : 'No caption yet'}</div>
   <div class="field tags${p.tags ? '' : ' missing'}"><div class="lab">HASHTAGS<button class="copy" data-act="copy" data-what="tags" data-id="${p.id}">COPY</button></div>${p.tags ? esc(p.tags) : 'No hashtags yet'}</div>
   <button class="btn wide hot" data-act="copy" data-what="all" data-id="${p.id}">Copy caption + hashtags</button>
-  ${igBtn(p)}
+  ${igBtn(p)}${ytBtn(p)}
   <label class="check"><input type="checkbox" data-posted="${p.id}" ${posted ? 'checked' : ''}> ${posted ? 'Posted ' + esc(shortDate(p.posted)) : 'Mark as posted'}</label>
   </div>`;
 }
 // "Send to IG HUB": copies the video, caption and hashtags into the Instagram queue.
 function igBtn(p, cls = '') { if (!window.IGHUB) return ''; const it = window.IGHUB.itemFor(p.id);
   return it ? `<button type="button" class="btn sm plain igsend in ${cls}" data-act="ig-open" data-id="${it.id}">✓ In IG HUB · ${esc(window.IGHUB.statusWord(it))}</button>` : `<button type="button" class="btn sm igsend ${cls}" data-act="ig-send" data-id="${p.id}"><i class="igdot"></i>Send to IG HUB</button>`; }
+const ytBtn = (p, cls = '') => window.YTHUB ? window.YTHUB.sendBtn(p, cls) : '';
 function todayState(a) {
   const q = queueOf(a), done = postedToday(a);
   if (done.length) return {state: 'posted', p: done[0], next: q[0]};
@@ -270,7 +274,7 @@ function editPost(id, acct) {
   <label class="f">Hashtags</label><textarea name="tags" style="min-height:60px" placeholder="#newmusic #rnb #fyp">${esc(p.tags)}</textarea>
   <p class="small muted" id="cnt" style="margin:4px 0 0"></p>
   <button class="btn wide" style="margin-top:14px">${id ? 'Save' : 'Add to queue'}</button>
-  ${id ? igBtn(p, 'wide') : ''}
+  ${id ? igBtn(p, 'wide') + ytBtn(p, 'wide') : ''}
   ${id ? `<div class="row" style="margin-top:10px;justify-content:space-between"><button type="button" class="btn sm plain" data-act="dup" data-id="${id}">Duplicate</button><button type="button" class="btn sm plain" style="color:var(--bad)" data-act="del" data-id="${id}">Delete</button></div>` : ''}
   </form>`, el => {
     const f = el.querySelector('#pf');
@@ -329,6 +333,7 @@ function openArchive(only) {
 /* ---------- settings ---------- */
 function openMenu(force) {
   if (space === 'ig' && window.IGHUB && !force) { window.IGHUB.menu(); return; }
+  if (space === 'yt' && window.YTHUB && !force) { window.YTHUB.menu(); return; }
   const cloud = store && !store.local;
   openSheet(`<div class="row"><h2 class="grow" style="margin:0">Settings</h2><button class="icon" data-act="close">✕</button></div>
   <div class="box"><b>${cloud ? 'Syncing as ' + esc(window.CQ_USER && window.CQ_USER.email || '') : 'Saved on this device only'}</b>
@@ -362,15 +367,16 @@ function doExport() {
 }
 $('menuBtn').addEventListener('click', () => openMenu());
 
-/* ---------- switching between TikTok and IG HUB (hold the logo, like Instagram's profile tab) ---------- */
-function setSpace(sp) { space = sp; try { localStorage.setItem('wlc-space', sp); } catch (e) {} document.body.classList.toggle('ig', sp === 'ig'); closeSheet(); render(); window.scrollTo(0, 0); }
+/* ---------- switching between TikTok, IG HUB and YT HUB (hold the logo, like Instagram's profile tab) ---------- */
+function setSpace(sp) { space = sp; try { localStorage.setItem('wlc-space', sp); } catch (e) {} paintSpace(); closeSheet(); render(); window.scrollTo(0, 0); }
 function openSwitcher() {
-  const ig = window.IGHUB ? window.IGHUB.summary() : {sub: ''};
+  const ig = window.IGHUB ? window.IGHUB.summary() : {sub: ''}, yt = window.YTHUB ? window.YTHUB.summary() : {sub: ''};
   const tt = IDX.reduce((n, a) => n + queueOf(a).length, 0);
   const row = (sp, name, sub, av) => `<button class="sw-row${space === sp ? ' on' : ''}" data-act="space" data-space="${sp}"><span class="sw-av ${sp}">${av}</span><span class="grow"><b>${name}</b><span class="s">${sub}</span></span><i class="sw-radio"></i></button>`;
   openSheet(`<div class="sw-grab"></div><h2 class="sw-title">Switch</h2>
   ${row('tt', 'wholelottacontent', `TikTok · ${NA} accounts · ${tt} queued`, '<span class="wlc"></span>')}
   ${row('ig', 'IG HUB', esc(ig.sub), '<span class="wlc igm"></span>')}
+  ${row('yt', 'YT HUB', esc(yt.sub), '<span class="wlc ytm"></span>')}
   <p class="small muted" style="text-align:center;margin-top:14px">Tip: hold the logo anytime to switch.</p>`);
 }
 (() => {
@@ -379,16 +385,17 @@ function openSwitcher() {
   const up = () => clearTimeout(tm);
   b.addEventListener('pointerdown', down); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, up));
   b.addEventListener('contextmenu', e => e.preventDefault());
-  b.addEventListener('click', () => { if (held) return; if (!store) return; if (space === 'ig') window.IGHUB && window.IGHUB.go('air'); else go('today'); });
+  b.addEventListener('click', () => { if (held) return; if (!store) return; if (space === 'ig') window.IGHUB && window.IGHUB.go('air'); else if (space === 'yt') window.YTHUB && window.YTHUB.go('next'); else go('today'); });
   $('swBtn').addEventListener('click', openSwitcher);
 })();
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-go]'); if (!t) return;
-  if (t.dataset.go) { closeSheet(); if (t.dataset.go.startsWith('ig:')) { if (space !== 'ig') setSpace('ig'); window.IGHUB.go(t.dataset.go.slice(3)); } else { if (space !== 'tt') setSpace('tt'); go(t.dataset.go); } return; }
+  if (t.dataset.go) { closeSheet(); if (t.dataset.go.startsWith('ig:')) { if (space !== 'ig') setSpace('ig'); window.IGHUB.go(t.dataset.go.slice(3)); } else if (t.dataset.go.startsWith('yt:')) { if (space !== 'yt') setSpace('yt'); window.YTHUB.go(t.dataset.go.slice(3)); } else { if (space !== 'tt') setSpace('tt'); go(t.dataset.go); } return; }
   const a = t.dataset.act, id = t.dataset.id;
   if (a && a.startsWith('ig-') && window.IGHUB) { window.IGHUB.act(a, t, e); return; }
+  if (a && a.startsWith('yt-') && window.YTHUB) { window.YTHUB.act(a, t, e); return; }
   switch (a) {
     case 'close': closeSheet(); break;
     case 'dl': if (window.IGHUB && t.dataset.did) { e.preventDefault(); ttDownload(t); } break;
@@ -447,7 +454,7 @@ function start(s) {
     posts.clear(); snap.docs.forEach(d => posts.set(d.id, {id: d.id, ...d.data()}));
     if (!snap.fromCache || snap.docs.length) loaded = true;
     if (!s.local) $('sync').textContent = snap.fromCache ? 'Offline' : 'Synced';
-    if (!snap.fromCache) { seedState.posts = true; maybeSeed(); }
+    if (!snap.fromCache) { seedState.posts = true; maybeSeed(); if (window.YTHUB) window.YTHUB.maybeSeed(); }
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => {
@@ -457,6 +464,7 @@ function start(s) {
     softRender();
   }, () => {});
   if (window.IGHUB) ['cq_ig', 'cq_igq', 'cq_iglog'].forEach(c => s.watch(c, snap => { window.IGHUB.onSnap(c, snap); softRender(); }, () => {}));
+  if (window.YTHUB) ['cq_yt', 'cq_ytq'].forEach(c => s.watch(c, snap => { window.YTHUB.onSnap(c, snap); softRender(); }, () => {}));
   setTimeout(() => { if (!loaded) { loaded = true; render(); } }, 6000);
 }
 
@@ -500,10 +508,10 @@ function maybeSeed() {
   if (n || filled || moved) { flash(n ? `Loaded ${n} new video${n > 1 ? 's' : ''} from your Drive folder` : filled ? `Updated captions on ${filled} video${filled > 1 ? "s" : ""}` : 'Put your Day videos in order'); render(); }
 }
 
-// What IG HUB (ig.js) borrows from this file.
+// What IG HUB (ig.js) and YT HUB (yt.js) borrow from this file.
 window.WLC = {
   get store() { return store; }, get loaded() { return loaded; }, posts, IDX, esc, uid, flash, openSheet, closeSheet, render, softRender,
-  driveId, viewUrl, dlUrl, posterUrl, screen, tv, device, normTags, label, acctName, copyText, fullText, shortDate, today, ymd, clock,
+  driveId, viewUrl, dlUrl, dlLabel, posterUrl, screen, tv, device, normTags, label, acctName, copyText, fullText, shortDate, today, ymd, clock,
   setSpace, openSwitcher, editTikTok: id => editPost(id),
 };
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());
