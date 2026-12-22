@@ -460,21 +460,25 @@ function start(s) {
 }
 
 // Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
-const SEED_V = 5, seedState = {posts: false, meta: false, done: false, v: 0};
+const SEED_V = 6, seedState = {posts: false, meta: false, done: false, v: 0};
 function maybeSeed() {
   if (!seedState.posts || !seedState.meta || seedState.done || !window.CQ_SEED) return;
   seedState.done = true;
   const SEED = window.CQ_SEED, SERIES = window.CQ_SERIES || [];
   const save = (p, ch) => { ch.updated = Date.now(); posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); };
   const byDrive = new Map(); posts.forEach(p => { const d = driveId(p.drive); if (d) byDrive.set(d + '|' + p.acct, p); });
-  const have = new Set([...posts.values()].map(p => driveId(p.drive)).filter(Boolean));
+  const have = new Set([...posts.values()].map(p => driveId(p.drive) + "|" + p.acct));
   const ord = {}; IDX.forEach(a => ord[a] = nextOrder(a));
   let n = 0, filled = 0, moved = 0;
   // Add videos from the Drive folder that aren't in a queue yet. After the first load, only ones newer than
   // the last load, so a video you deleted doesn't come back. "before" slots a video in ahead of another one.
-  SEED.forEach(x => { const d = driveId(x.drive); if (have.has(d) || (seedState.v && (x.v || 1) <= seedState.v)) return; have.add(d);
-    const t = x.before && [...posts.values()].find(p => !p.posted && driveId(p.drive) === x.before);
-    const p = {id: uid(), acct: x.acct, drive: x.drive, title: x.title || '', caption: x.caption || '', tags: normTags(x.tags), posted: null, order: t ? t.order - 0.5 : ord[x.acct]++, created: Date.now()};
+  // "front" videos go ahead of everything still waiting in that account, in the order listed.
+  const isNew = x => !have.has(driveId(x.drive) + '|' + x.acct) && !(seedState.v && (x.v || 1) <= seedState.v);
+  const front = {}; IDX.forEach(a => { const q = queueOf(a); const k = SEED.filter(x => x.front && x.acct === a && isNew(x)).length; front[a] = q.length ? q[0].order - k : null; });
+  SEED.forEach(x => { if (!isNew(x)) return; const d = driveId(x.drive); have.add(d + '|' + x.acct);
+    const t = x.before && [...posts.values()].find(p => !p.posted && p.acct === x.acct && driveId(p.drive) === x.before);
+    const order = t ? t.order - 0.5 : x.front && front[x.acct] != null ? front[x.acct]++ : ord[x.acct]++;
+    const p = {id: uid(), acct: x.acct, drive: x.drive, title: x.title || '', caption: x.caption || '', tags: normTags(x.tags), posted: null, order, created: Date.now()};
     posts.set(p.id, {...p, updated: Date.now()}); w(store.set(COL.posts + '/' + p.id, clean({...p, updated: Date.now()}))); n++; });
   // Fill in drafted captions on videos already loaded, without touching anything you've written.
   SEED.forEach(x => { const p = byDrive.get(driveId(x.drive) + '|' + x.acct); if (!p || !x.caption) return;
@@ -482,7 +486,7 @@ function maybeSeed() {
     else if (x.was && p.caption === x.was && p.caption !== x.caption) { save(p, {caption: x.caption}); filled++; } });
   // Put each "Day N" series in day order, keeping the queue slots they already hold.
   SERIES.forEach(ids => {
-    const ps = ids.map(d => [...posts.values()].find(p => !p.posted && driveId(p.drive) === d)).filter(Boolean);
+    const ps = ids.map(d => [...posts.values()].find(p => !p.posted && p.acct === 0 && driveId(p.drive) === d)).filter(Boolean);
     const slots = ps.map(p => p.order).sort((a, b) => a - b);
     ps.forEach((p, i) => { if (p.order !== slots[i]) { save(p, {order: slots[i]}); moved++; } });
   });

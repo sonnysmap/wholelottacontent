@@ -147,6 +147,228 @@ window.CQ_SEED = [
 "v": 4
 },
 {
+"drive": "https://drive.google.com/file/d/1gk_tJfYdtv0nM-V1na6NhVFE7bQn2YTG/view",
+"acct": 0,
+"title": "Songwriting/cover #21",
+"caption": "writing a song a day, day 6: take me back to 08'",
+"tags": "#songaday #songwriting #acoustic #newartist",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1AWzFZWq4qCHY7SHhIB3U-qpY1Lq6y5EZ/view",
+"acct": 0,
+"title": "Songwriting/cover #22",
+"caption": "writing a song a day, day 7: headphones a whole afternoon",
+"tags": "#songaday #songwriting #acoustic #newartist",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1q4icd8t12h9IlY4usozfimUk1ij8gSjY/view",
+"acct": 0,
+"title": "Songwriting/cover #23",
+"caption": "writing a song a day, day 8: awkward or nonchalant",
+"tags": "#songaday #songwriting #acoustic #newartist",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1dBhLs76LjUNPKhydKdcEBk1HF6xYz-6v/view",
+"acct": 0,
+"title": "Songwriting/cover #24",
+"caption": "no one knows me like the piano in my mother's home",
+"tags": "#piano #songwriting #originalmusic #newartist",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1eWgTf34mGH5DdAE5izOWZcyOvGjHLwLB/view",
+"acct": 0,
+"title": "Songwriting/cover #25",
+"caption": "we always walked a very thin line. so many signs",
+"tags": "#duet #piano #songwriting #originalmusic",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1uE2s1-uJotGhvUeOBBSr_fbhE-WCrrvb/view",
+"acct": 0,
+"title": "Songwriting/cover #26",
+"caption": "tell the restaurant it's your birthday and get a free dessert",
+"tags": "#birthday #dance #funny #fyp",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1nf1plYZfMI01jHJFoi3wviEO8dEuSxtK/view",
+"acct": 0,
+"title": "Songwriting/cover #27",
+"caption": "did i lie, did i cheat. so many questions in my brain",
+"tags": "#grandpiano #songwriting #originalmusic #piano",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1SMJe1CLoUwe--S_Hv65NIxvNeDLltkX5/view",
+"acct": 0,
+"title": "Songwriting/cover #28",
+"caption": "lovely by billie eilish & khalid",
+"tags": "#billieeilish #khalid #lovely #duetcover",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1jorqLz2OYcYy9hTTz8ptzVqqBg-t__F4/view",
+"acct": 0,
+"title": "Songwriting/cover #29",
+"caption": "turning tables by adele, on the grand piano",
+"tags": "#adele #turningtables #pianocover #cover",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1zT1tdYYdre0xeuRS39Hd7t_R9XReLBgs/view",
+"acct": 0,
+"title": "Songwriting/cover #30",
+"caption": "the bygone days by joe hisaishi",
+"tags": "#joehisaishi #porcorosso #piano #pianocover",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1YNG1VoxlIIi-dKfArMiz1QWYR20a40FA/view",
+"acct": 0,
+"title": "Songwriting/cover #31",
+"caption": "did you hear my name when i said it first? the wings of an angel are getting so close",
+"tags": "#songwriting #studio #originalmusic #latenight",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/1PEYAIutykhzcTNJr7MNp7Gk-zPeVuLti/view",
+"acct": 0,
+"title": "Songwriting/cover #32",
+"caption": "",
+"tags": "",
+"v": 6
+},
+{
+"drive": "https://drive.google.com/file/d/12rKxRTBco6q-INqTvgIJ6l7kHBmEvpRE/view",
+"acct": 1,
+"title": "Starter cover #1",
+"caption": "work song by hozier. come and rest your bones with me",
+"tags": "#hozier #worksong #cover #singing",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1wOqx2upv-ZK1qZR014f7rQCWNLm8m_hU/view",
+"acct": 1,
+"title": "Starter cover #2",
+"caption": "congratulations by mac miller, on piano",
+"tags": "#macmiller #congratulations #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1rIp2zfot6_GUoYGpiqMf06OBIHjE-iXh/view",
+"acct": 1,
+"title": "Starter cover #3",
+"caption": "good ahh intro. even better than i was the last time baby",
+"tags": "#piano #intro #rnb #newmusic",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1DLDi_mbvdCikipRBavFmkKRoyifWR-pr/view",
+"acct": 1,
+"title": "Starter cover #4",
+"caption": "auatc by bon iver. and your head's down low",
+"tags": "#boniver #auatc #cover #indie",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1wt4JyeYDZowMDLsI7AFERCxD6Zcu2ovB/view",
+"acct": 1,
+"title": "Starter cover #5",
+"caption": "dreams and nightmares by meek mill, on piano",
+"tags": "#meekmill #dreamsandnightmares #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1KJlMNg54d4roxafCAYgTJdw_yIof_wDT/view",
+"acct": 1,
+"title": "Starter cover #6",
+"caption": "pride. i wasn't taught to share",
+"tags": "#songwriting #acoustic #originalsong #newartist",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1I2uhhFfEhMFvHr4yS7KoAJFg5vksSrB0/view",
+"acct": 1,
+"title": "Starter cover #7",
+"caption": "i wonder by kanye west, on piano",
+"tags": "#kanyewest #iwonder #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1SOvIrxgQYmm_hkZ23TkKgIhxNSNpyCzO/view",
+"acct": 1,
+"title": "Starter cover #8",
+"caption": "rapp snitch knishes by mf doom, on piano",
+"tags": "#mfdoom #pianocover #cover #hiphop",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1n3n8jxJOzku_MapYp53FKyIRNXJWqh__/view",
+"acct": 1,
+"title": "Starter cover #9",
+"caption": "hi grace by dominic fike",
+"tags": "#dominicfike #higrace #cover #acoustic",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1MaKKk8j9cscwT6TRBE0f9xrJqboYq0xe/view",
+"acct": 1,
+"title": "Starter cover #10",
+"caption": "you don't love me anymore? let's see how you like this song",
+"tags": "#piano #singing #cover #rnb",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1T7F-1gQJIzfcPwVxr8GhvvsxRqpz69A9/view",
+"acct": 1,
+"title": "Starter cover #11",
+"caption": "candy by mk.gee. did not look at the lyrics before recording this",
+"tags": "#mkgee #candy #cover #indie",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1ZFCvPItcFxoElPzwgNjFXVpep5qtrMN-/view",
+"acct": 1,
+"title": "Starter cover #12",
+"caption": "why i do em like that by westside gunn, piano version",
+"tags": "#westsidegunn #pianocover #cover #rap",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/15HayxbMQQt9wt0-KuSYcDg-zMG2Em5Cf/view",
+"acct": 1,
+"title": "Starter cover #13",
+"caption": "workin out by j.i.d., on piano",
+"tags": "#jid #workinout #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1-rtt-cje8ZKUfTcGpj3vAGXcnde-N2Gu/view",
+"acct": 1,
+"title": "Beat #29",
+"caption": "played it for the girls and they wouldn't sit down",
+"tags": "#beatmaking #producer #mpkmini #party",
+"v": 6,
+"front": 1
+},
+{
 "drive": "https://drive.google.com/file/d/1_g_qb9Bllf34hkldnmhCK7Jzoj8ayiCg/view",
 "acct": 1,
 "title": "Beat #1",
@@ -341,6 +563,123 @@ window.CQ_SEED = [
 "title": "Beat #28",
 "caption": "keys, then guitar on top",
 "tags": "#beatmaking #guitar #producer #musicproducer"
+},
+{
+"drive": "https://drive.google.com/file/d/15HayxbMQQt9wt0-KuSYcDg-zMG2Em5Cf/view",
+"acct": 2,
+"title": "Starter cover #1",
+"caption": "workin out by j.i.d., on piano",
+"tags": "#jid #workinout #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1ZFCvPItcFxoElPzwgNjFXVpep5qtrMN-/view",
+"acct": 2,
+"title": "Starter cover #2",
+"caption": "why i do em like that by westside gunn, piano version",
+"tags": "#westsidegunn #pianocover #cover #rap",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1T7F-1gQJIzfcPwVxr8GhvvsxRqpz69A9/view",
+"acct": 2,
+"title": "Starter cover #3",
+"caption": "candy by mk.gee. did not look at the lyrics before recording this",
+"tags": "#mkgee #candy #cover #indie",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1MaKKk8j9cscwT6TRBE0f9xrJqboYq0xe/view",
+"acct": 2,
+"title": "Starter cover #4",
+"caption": "you don't love me anymore? let's see how you like this song",
+"tags": "#piano #singing #cover #rnb",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1n3n8jxJOzku_MapYp53FKyIRNXJWqh__/view",
+"acct": 2,
+"title": "Starter cover #5",
+"caption": "hi grace by dominic fike",
+"tags": "#dominicfike #higrace #cover #acoustic",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1SOvIrxgQYmm_hkZ23TkKgIhxNSNpyCzO/view",
+"acct": 2,
+"title": "Starter cover #6",
+"caption": "rapp snitch knishes by mf doom, on piano",
+"tags": "#mfdoom #pianocover #cover #hiphop",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1I2uhhFfEhMFvHr4yS7KoAJFg5vksSrB0/view",
+"acct": 2,
+"title": "Starter cover #7",
+"caption": "i wonder by kanye west, on piano",
+"tags": "#kanyewest #iwonder #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1KJlMNg54d4roxafCAYgTJdw_yIof_wDT/view",
+"acct": 2,
+"title": "Starter cover #8",
+"caption": "pride. i wasn't taught to share",
+"tags": "#songwriting #acoustic #originalsong #newartist",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1wt4JyeYDZowMDLsI7AFERCxD6Zcu2ovB/view",
+"acct": 2,
+"title": "Starter cover #9",
+"caption": "dreams and nightmares by meek mill, on piano",
+"tags": "#meekmill #dreamsandnightmares #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1DLDi_mbvdCikipRBavFmkKRoyifWR-pr/view",
+"acct": 2,
+"title": "Starter cover #10",
+"caption": "auatc by bon iver. and your head's down low",
+"tags": "#boniver #auatc #cover #indie",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1rIp2zfot6_GUoYGpiqMf06OBIHjE-iXh/view",
+"acct": 2,
+"title": "Starter cover #11",
+"caption": "good ahh intro. even better than i was the last time baby",
+"tags": "#piano #intro #rnb #newmusic",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/1wOqx2upv-ZK1qZR014f7rQCWNLm8m_hU/view",
+"acct": 2,
+"title": "Starter cover #12",
+"caption": "congratulations by mac miller, on piano",
+"tags": "#macmiller #congratulations #pianocover #cover",
+"v": 6,
+"front": 1
+},
+{
+"drive": "https://drive.google.com/file/d/12rKxRTBco6q-INqTvgIJ6l7kHBmEvpRE/view",
+"acct": 2,
+"title": "Starter cover #13",
+"caption": "work song by hozier. come and rest your bones with me",
+"tags": "#hozier #worksong #cover #singing",
+"v": 6,
+"front": 1
 },
 {
 "drive": "https://drive.google.com/file/d/13V23KFRuoj518cgBXgVNiZ8JkUDD56mi/view",
@@ -617,6 +956,6 @@ window.CQ_SEED = [
 }
 ];
 // Drive IDs that have a non-black poster frame in posters/<id>.jpg
-window.CQ_POSTERS = ["1-2Pk-7aU4tfn1vY9YygwxwlrTcIB3Rcg", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "11-slDlUuZly-r4aJgiHCO7jYKULqUAZq", "13R15B8peZWuasphzihpdVhIGPlhWMDHa", "13V23KFRuoj518cgBXgVNiZ8JkUDD56mi", "14Ddh7vGZ6aPVSanA7fBV0nDvYE9SdPE5", "14IEusLINjs8sUbVp6T1hD9B0zgPw5IxL", "15ex2s31IglsJB8_bNDDVSn70Rw5ZbHfT", "16CgmJL-ksy9-w03ZvvJ1uFJWlrhcCsJO", "16VB8a-Et6hpLRgFAoUtQdZyZCl3i0BBx", "173uh8IzAWVnyIji3jaQMz7BrofHSuf1K", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT", "18QFnjcK9OxOdIT_iJE34ygMfMGBR8gLB", "19PGsEufF4MUDodQ215ggzA-4gU7fUYV6", "1Aexd-2CXRABgpnNxIUCYdxppPAbdZoIn", "1AgA33GcYFcO3NKd8u9H_P6DFuL0nlPft", "1C4brluUcKIGcPwES_roRDswi4JcZtyvu", "1E1bhb5aBvKSvVurvliwiUc4YpNQ1ow7M", "1FqzwKbQGvPac1syosU7qtwDLEVkCUXnD", "1H4YfYBWtd74xOaiQsHfoqaZbtF9k8CRG", "1HON6gnE-CIk5I7hJGnxNAt4Acyn4a5o8", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1IOrRd3Ad73OHwz4_nWiBhAkmISNgQP_u", "1JFfjiLC5muSmkYxNnIz79-bUidRybRdG", "1JV5IbaYy5BOhS9TwyZZkuxlirvmV4lZ1", "1KJR1Ezg7J3oPpPausW9O8B837wTpmHoT", "1Knm_qWQXh5DnbUABBjKMmfxGQMVpdWvg", "1LifBz509yzTK0LuVUKbDMqKPZ7zjKvjN", "1M4r-EFZ2o0q8VUFl9O83muru-QGYJw8l", "1MScA-7qMK3Qre-53dX5RfP4OH8ZeTkUq", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1Q0PXDlMGWpYaLfoneRIwRLbZEAbMWxo5", "1QLpGBTS71_T8FPKekA4I5lZDy7BMwT0g", "1QMNqqzObrHfnNcUrWOk2Uw7juzhwFbR7", "1QpX0PgxcGt8f90fHScOS0y401fsx0wN0", "1R81R7UAYmT6tK2VJc9OebuZpkgCA7Gp8", "1RwFfSSq-Vr2XBNOU3o7kx8vod9T5CeUD", "1SkbBR_jlH4BQ1FqdjbIvWlD68XuJYEvn", "1TkaXqqeQJ-Tuk4gHJDCnXG_B1hBLCsHD", "1UJ_EmmMXG7zf2xPiyoQegjhmz1NScEgU", "1ViTblaLuvRItjOA1xoLN7V2rQjdocywX", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS", "1Ww7y0IC_PVRhns5cvRP0fienHHXRLzOS", "1XsrdH2LUnlW1S83JIwtqhJZ_k59CLCZq", "1Ykltc_WJVKnbvuf1fLiTDYx9dgKkjLZK", "1_aPi7IPq0yC5knpbd7XEgpoDJdzV9ziF", "1_g_qb9Bllf34hkldnmhCK7Jzoj8ayiCg", "1bJxrm5mC9iwA2q6xG5D_VbJ7Ut3YupA2", "1d06ZRCFATPO0zjMr08A0bhKa1vthkhqu", "1eWk3JxBb7Dc6I1E03qHvtiG1W7WcBt7U", "1hy2z-zoy2XvGayaDLT-Q4ubQ6aqZhd4T", "1jmD6toYWBk6SwQDhBHL8kJVf0WeR495U", "1l0rTpuCe50OHAkmdGveZDX2sPKKB_37K", "1lfQSa5F-z1etmslxNvJoZogHbVY2HGNi", "1luRLcmfkqMZjbGcJPx0Dr8G5NIcdogfs", "1oPPqx9G8MZGnTYdmUa79R2DHDz5FNgpg", "1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1ol1__p-iUlgF4mAP3uhJES7vUAYizY5p", "1qqnJDkj8JhXHAFrsCGhHhlJB9SvhqRCi", "1rVZ48SVtPe6ZCBUGf6nYews72bUqv60F", "1rtb8Hlb0C7vNZIM9GEuNPMpCA1Yg3tfv", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "1sLfzou0maRVZm5VrZ3D4Dj0N8DI8kyD9", "1wJs8xa8eXFDznGHjH60dUzQZbnFy--0G", "1wose-0j7BaRC51CGqalEozGVMr1LGYit", "1xBZXiw4AqKkgwE0tDqn0Afb6Yngdea94", "1yd5ASFzLMNuKi7IuMAw9AH_Plfodj5Pn", "1yzjv2UtIvjR3wgY7Nf6kxsoBH6acdFaa"];
+window.CQ_POSTERS = ["1-2Pk-7aU4tfn1vY9YygwxwlrTcIB3Rcg", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-rtt-cje8ZKUfTcGpj3vAGXcnde-N2Gu", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "11-slDlUuZly-r4aJgiHCO7jYKULqUAZq", "12rKxRTBco6q-INqTvgIJ6l7kHBmEvpRE", "13R15B8peZWuasphzihpdVhIGPlhWMDHa", "13V23KFRuoj518cgBXgVNiZ8JkUDD56mi", "14Ddh7vGZ6aPVSanA7fBV0nDvYE9SdPE5", "14IEusLINjs8sUbVp6T1hD9B0zgPw5IxL", "15HayxbMQQt9wt0-KuSYcDg-zMG2Em5Cf", "15ex2s31IglsJB8_bNDDVSn70Rw5ZbHfT", "16CgmJL-ksy9-w03ZvvJ1uFJWlrhcCsJO", "16VB8a-Et6hpLRgFAoUtQdZyZCl3i0BBx", "173uh8IzAWVnyIji3jaQMz7BrofHSuf1K", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT", "18QFnjcK9OxOdIT_iJE34ygMfMGBR8gLB", "19PGsEufF4MUDodQ215ggzA-4gU7fUYV6", "1AWzFZWq4qCHY7SHhIB3U-qpY1Lq6y5EZ", "1Aexd-2CXRABgpnNxIUCYdxppPAbdZoIn", "1AgA33GcYFcO3NKd8u9H_P6DFuL0nlPft", "1C4brluUcKIGcPwES_roRDswi4JcZtyvu", "1DLDi_mbvdCikipRBavFmkKRoyifWR-pr", "1E1bhb5aBvKSvVurvliwiUc4YpNQ1ow7M", "1FqzwKbQGvPac1syosU7qtwDLEVkCUXnD", "1H4YfYBWtd74xOaiQsHfoqaZbtF9k8CRG", "1HON6gnE-CIk5I7hJGnxNAt4Acyn4a5o8", "1I2uhhFfEhMFvHr4yS7KoAJFg5vksSrB0", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1IOrRd3Ad73OHwz4_nWiBhAkmISNgQP_u", "1JFfjiLC5muSmkYxNnIz79-bUidRybRdG", "1JV5IbaYy5BOhS9TwyZZkuxlirvmV4lZ1", "1KJR1Ezg7J3oPpPausW9O8B837wTpmHoT", "1KJlMNg54d4roxafCAYgTJdw_yIof_wDT", "1Knm_qWQXh5DnbUABBjKMmfxGQMVpdWvg", "1LifBz509yzTK0LuVUKbDMqKPZ7zjKvjN", "1M4r-EFZ2o0q8VUFl9O83muru-QGYJw8l", "1MScA-7qMK3Qre-53dX5RfP4OH8ZeTkUq", "1MaKKk8j9cscwT6TRBE0f9xrJqboYq0xe", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1Q0PXDlMGWpYaLfoneRIwRLbZEAbMWxo5", "1QLpGBTS71_T8FPKekA4I5lZDy7BMwT0g", "1QMNqqzObrHfnNcUrWOk2Uw7juzhwFbR7", "1QpX0PgxcGt8f90fHScOS0y401fsx0wN0", "1R81R7UAYmT6tK2VJc9OebuZpkgCA7Gp8", "1RwFfSSq-Vr2XBNOU3o7kx8vod9T5CeUD", "1SMJe1CLoUwe--S_Hv65NIxvNeDLltkX5", "1SOvIrxgQYmm_hkZ23TkKgIhxNSNpyCzO", "1SkbBR_jlH4BQ1FqdjbIvWlD68XuJYEvn", "1T7F-1gQJIzfcPwVxr8GhvvsxRqpz69A9", "1TkaXqqeQJ-Tuk4gHJDCnXG_B1hBLCsHD", "1UJ_EmmMXG7zf2xPiyoQegjhmz1NScEgU", "1ViTblaLuvRItjOA1xoLN7V2rQjdocywX", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS", "1Ww7y0IC_PVRhns5cvRP0fienHHXRLzOS", "1XsrdH2LUnlW1S83JIwtqhJZ_k59CLCZq", "1YNG1VoxlIIi-dKfArMiz1QWYR20a40FA", "1Ykltc_WJVKnbvuf1fLiTDYx9dgKkjLZK", "1ZFCvPItcFxoElPzwgNjFXVpep5qtrMN-", "1_aPi7IPq0yC5knpbd7XEgpoDJdzV9ziF", "1_g_qb9Bllf34hkldnmhCK7Jzoj8ayiCg", "1bJxrm5mC9iwA2q6xG5D_VbJ7Ut3YupA2", "1d06ZRCFATPO0zjMr08A0bhKa1vthkhqu", "1dBhLs76LjUNPKhydKdcEBk1HF6xYz-6v", "1eWgTf34mGH5DdAE5izOWZcyOvGjHLwLB", "1eWk3JxBb7Dc6I1E03qHvtiG1W7WcBt7U", "1gk_tJfYdtv0nM-V1na6NhVFE7bQn2YTG", "1hy2z-zoy2XvGayaDLT-Q4ubQ6aqZhd4T", "1jmD6toYWBk6SwQDhBHL8kJVf0WeR495U", "1jorqLz2OYcYy9hTTz8ptzVqqBg-t__F4", "1l0rTpuCe50OHAkmdGveZDX2sPKKB_37K", "1lfQSa5F-z1etmslxNvJoZogHbVY2HGNi", "1luRLcmfkqMZjbGcJPx0Dr8G5NIcdogfs", "1n3n8jxJOzku_MapYp53FKyIRNXJWqh__", "1nf1plYZfMI01jHJFoi3wviEO8dEuSxtK", "1oPPqx9G8MZGnTYdmUa79R2DHDz5FNgpg", "1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1ol1__p-iUlgF4mAP3uhJES7vUAYizY5p", "1q4icd8t12h9IlY4usozfimUk1ij8gSjY", "1qqnJDkj8JhXHAFrsCGhHhlJB9SvhqRCi", "1rIp2zfot6_GUoYGpiqMf06OBIHjE-iXh", "1rVZ48SVtPe6ZCBUGf6nYews72bUqv60F", "1rtb8Hlb0C7vNZIM9GEuNPMpCA1Yg3tfv", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "1sLfzou0maRVZm5VrZ3D4Dj0N8DI8kyD9", "1uE2s1-uJotGhvUeOBBSr_fbhE-WCrrvb", "1wJs8xa8eXFDznGHjH60dUzQZbnFy--0G", "1wOqx2upv-ZK1qZR014f7rQCWNLm8m_hU", "1wose-0j7BaRC51CGqalEozGVMr1LGYit", "1wt4JyeYDZowMDLsI7AFERCxD6Zcu2ovB", "1xBZXiw4AqKkgwE0tDqn0Afb6Yngdea94", "1yd5ASFzLMNuKi7IuMAw9AH_Plfodj5Pn", "1yzjv2UtIvjR3wgY7Nf6kxsoBH6acdFaa", "1zT1tdYYdre0xeuRS39Hd7t_R9XReLBgs"];
 // "Day N" series on iamsonnywright, each list in day order, so the queue posts them in order.
-window.CQ_SERIES = [["1jmD6toYWBk6SwQDhBHL8kJVf0WeR495U", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1yzjv2UtIvjR3wgY7Nf6kxsoBH6acdFaa", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS"], ["1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT"]];
+window.CQ_SERIES = [["1jmD6toYWBk6SwQDhBHL8kJVf0WeR495U", "1NYLa2o875Azozh4kBeMJFC-M_PwsOaKC", "1I3z9pXQwcV3a_A_U4o_NnhC4w7miu48d", "1yzjv2UtIvjR3wgY7Nf6kxsoBH6acdFaa", "1WOpWEFRhLEXK4UzSjLEzzb6kW2Ir5QvS"], ["1oTAtZdzAm1caFJ3BkdEpaw8o4d02ubWG", "1-ZyIN3wbRDIUTxBNd8kwURp7BdFjJHsA", "1-xpzxdxpnWFW1k6ckp4zTqRXCaCxQ3BT", "1s3maI_CuJvPPAjsag72OcxtX1Th56BcO", "18J4m7T2wCKYNTVkTSV_hlbuSGIdFUUXT", "1gk_tJfYdtv0nM-V1na6NhVFE7bQn2YTG", "1AWzFZWq4qCHY7SHhIB3U-qpY1Lq6y5EZ", "1q4icd8t12h9IlY4usozfimUk1ij8gSjY"]];
