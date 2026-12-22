@@ -323,7 +323,7 @@ function openArchive(only) {
   openSheet(`<div class="row"><h2 class="grow">Archive</h2><button class="icon" data-act="close">✕</button></div>
   <p class="small muted">Everything you've posted. Nothing gets deleted. Tap one to see it, or put it back in the queue.</p>
   ${only != null ? `<button class="link small" data-act="archive">Show all accounts</button>` : ''}
-  ${any ? list.map(a => { const d = postedOf(a); return d.length ? `<h2>CH${a + 1} · ${esc(acctName(a))} <span class="muted">(${d.length})</span></h2><div class="devices arch">${d.map((p, i) => `<div class="cell"><button class="devbtn" data-act="edit" data-id="${p.id}" aria-label="${esc(label(p))}">${device(p, i, a)}</button><div class="cap">${esc(label(p))}<br><span class="muted">Posted ${esc(shortDate(p.posted))}</span></div><button class="copy" data-act="unarchive" data-id="${p.id}">BACK TO QUEUE</button></div>`).join('')}</div>` : ''; }).join('') : '<p class="empty">Nothing posted yet</p>'}`);
+  ${any ? list.map(a => { const d = postedOf(a); return d.length ? `<h2>CH${a + 1} · ${esc(acctName(a))} <span class="muted">(${d.length})</span></h2><div class="devices arch">${d.map((p, i) => `<div class="cell"><button class="devbtn" data-act="edit" data-id="${p.id}" aria-label="${esc(label(p))}">${device(p, i, a)}</button><div class="cap">${esc(label(p))}<br><span class="muted">Posted ${esc(shortDate(p.posted))}</span></div><span class="rq"><span>BACK TO QUEUE</span><button class="copy" data-act="unarchive" data-where="front" data-id="${p.id}">FRONT</button><button class="copy" data-act="unarchive" data-where="back" data-id="${p.id}">BACK</button></span></div>`).join('')}</div>` : ''; }).join('') : '<p class="empty">Nothing posted yet</p>'}`);
 }
 
 /* ---------- settings ---------- */
@@ -408,7 +408,8 @@ document.addEventListener('click', e => {
     case 'unpost': setPosted(id, false); break;
     case 'requeue': { const p = posts.get(id); if (!p) break; savePost({...p, id: uid(), posted: null, order: nextOrder(p.acct), created: Date.now()}); flash('Added again to the end of the queue'); break; }
     case 'archive': openArchive(t.dataset.acct != null ? +t.dataset.acct : null); break;
-    case 'unarchive': { const p = posts.get(id); if (!p) break; patchPost(id, {posted: null, order: Math.min(...queueOf(p.acct).map(x => x.order || 0), Date.now()) - 1}); flash('Back at the front of the queue'); openArchive(); break; }
+    case 'unarchive': { const p = posts.get(id); if (!p) break; const back = t.dataset.where === 'back';
+      patchPost(id, {posted: null, order: back ? nextOrder(p.acct) : Math.min(...queueOf(p.acct).map(x => x.order || 0), Date.now()) - 1}); flash(back ? 'Back in the queue, at the end' : 'Back at the front of the queue'); openArchive(); break; }
     case 'signout': window.PBFB.signOut().then(() => { localStorage.removeItem('cq-mode'); location.reload(); }); break;
     case 'to-login': localStorage.removeItem('cq-mode'); location.reload(); break;
     case 'export': doExport(); break;

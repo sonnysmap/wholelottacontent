@@ -60,7 +60,18 @@ function sendPosts(ids) {
   return n;
 }
 // First time in: all of sonnyevrywhr's videos, in their TikTok order.
+// One-off (Dec 22): the Reel posted by hand on Dec 21 was deleted from Instagram, so it goes back to the front.
+let fixed = false;
+function fixDeleted() {
+  const A = W(); if (fixed || !A || !A.store || !got.cq_ig || !got.cq_igq || cfg.fixDec21) return; fixed = true;
+  const P = posted();
+  let c = P.filter(x => x.postedAt && A.ymd(new Date(x.postedAt)) === '2026-12-21');
+  if (!c.length && P.length === 1) c = P;
+  if (c.length === 1) { requeue(c[0].id, 'front'); A.flash(`"${c[0].title || 'Yesterday\'s video'}" is back at the front of the IG queue`); }
+  saveCfg({fixDec21: c.length === 1 ? c[0].id : 'none:' + P.length});
+}
 function maybeSeed() {
+  fixDeleted();
   const A = W(); if (!A || !A.store || !A.loaded || !got.cq_ig || !got.cq_igq || seed || !A.posts.size) return;
   seed = {v: 1};
   const ps = [...A.posts.values()].filter(p => p.acct === SEED_ACCT).sort((a, b) => (!!a.posted - !!b.posted) || (a.order || 0) - (b.order || 0));
@@ -430,12 +441,18 @@ function picker() {
   });
 }
 
+const requeueBtns = id => `<span class="rq"><span>BACK TO QUEUE</span><button class="copy" data-act="ig-requeue" data-where="front" data-id="${id}">FRONT</button><button class="copy" data-act="ig-requeue" data-where="back" data-id="${id}">BACK</button></span>`;
+function requeue(id, where) {
+  const q = queue(), o = q.map(x => x.order || 0);
+  patchItem(id, {status: 'queued', postedAt: null, mediaId: null, permalink: null, thumb: null, container: null, trial: null, manual: null, err: null, startedAt: null,
+    order: where === 'back' ? (o.length ? Math.max(...o) + 1 : Date.now()) : Math.min(Date.now(), ...o) - 1});
+}
 function archive() {
   sheetFn = null;
   const P = posted(), byId = new Map((stats.media || []).map(r => [r.id, r])), S = [...items.values()].filter(x => x.status === 'skipped');
   W().openSheet(`<div class="row"><h2 class="grow">Posted to Instagram</h2><button class="icon" data-act="close">✕</button></div>
-  ${P.length ? `<div class="board">${P.map(x => { const r = byId.get(x.mediaId); return `<button class="brow" data-act="${r ? 'ig-reel' : 'ig-edit'}" data-id="${r ? e_(r.id) : x.id}">${x.thumb || (r && r.thumb) ? `<img alt="" src="${e_(x.thumb || r.thumb)}" loading="lazy">` : '<i class="nothumb"></i>'}<span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b><span class="s">${W().shortDate(x.postedAt)} · ${srcTag(x)}${x.trial ? ' <span class="src trial">TRIAL</span>' : ''}</span></span><span class="v">${r && r.m ? fmt(r.m.views) : '—'}<small>views</small></span></button>`; }).join('')}</div>` : '<p class="empty">Nothing posted yet</p>'}
-  ${S.length ? `<h2>Skipped</h2><div class="board">${S.map(x => `<div class="brow static"><span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b></span><button class="copy" data-act="ig-retry" data-id="${x.id}">BACK TO QUEUE</button></div>`).join('')}</div>` : ''}`);
+  ${P.length ? `<div class="board">${P.map(x => { const r = byId.get(x.mediaId); return `<div class="brow"><button class="brow-main" data-act="${r ? 'ig-reel' : 'ig-edit'}" data-id="${r ? e_(r.id) : x.id}">${x.thumb || (r && r.thumb) ? `<img alt="" src="${e_(x.thumb || r.thumb)}" loading="lazy">` : '<i class="nothumb"></i>'}<span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b><span class="s">${W().shortDate(x.postedAt)} · ${srcTag(x)}${x.trial ? ' <span class="src trial">TRIAL</span>' : ''}</span></span><span class="v">${r && r.m ? fmt(r.m.views) : '—'}<small>views</small></span></button>${requeueBtns(x.id)}</div>`; }).join('')}</div>` : '<p class="empty">Nothing posted yet</p>'}
+  ${S.length ? `<h2>Skipped</h2><div class="board">${S.map(x => `<div class="brow static"><span class="grow"><b>${e_(x.title || capText(x.caption).slice(0, 40))}</b></span>${requeueBtns(x.id)}</div>`).join('')}</div>` : ''}`);
 }
 
 // Posting by hand. Instagram can't take a caption from a link, so: fetch the video into the app, then hand it to
@@ -616,6 +633,7 @@ function act(a, t, ev) {
     case 'ig-post-now': saveCfg({postNow: Date.now()}); A.flash('Queued. It goes out on the next run, within the hour.'); break;
     case 'ig-stats-now': saveCfg({statsNow: Date.now()}); A.flash('Stats refresh on the next run, within the hour.'); break;
     case 'ig-archive': archive(); break;
+    case 'ig-requeue': requeue(id, t.dataset.where); A.flash(t.dataset.where === 'back' ? 'Back in the IG queue, at the end' : 'Back in the IG queue, up next'); archive(); break;
     case 'ig-manual': manualSheet(id); break;
     case 'ig-prep': prepVideo(id); break;
     case 'ig-share': { const it = items.get(id), pr = prepared.get(id); if (!it || !pr || !pr.file) break; const text = A.fullText(it);

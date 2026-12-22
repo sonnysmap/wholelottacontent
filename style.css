@@ -376,3 +376,9 @@ body.ig .copy{color:#ff8fb5}
 .btn.ready{box-shadow:0 0 0 2px #fff,0 3px 0 #000}
 .steps{margin:4px 0 8px;padding-left:20px}.steps li{margin:3px 0}
 .planb{margin:8px 0;padding:8px 10px;border:1px dashed #3a3a42;border-radius:6px}.planb summary{cursor:pointer}
+.brow-main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;background:none;border:0;padding:0;color:inherit;text-align:left}
+.board>.brow{flex-wrap:wrap}
+.rq{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.rq>span{font:14px var(--vt);color:var(--soft);letter-spacing:.05em}
+.cell .rq .copy{font-size:13px;padding:4px 7px 3px}
+.board .rq{width:100%;justify-content:flex-end;padding-top:6px;border-top:1px dashed #2c2c33;margin-top:4px}
