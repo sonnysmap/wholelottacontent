@@ -10,7 +10,7 @@ const isMac = !isIOS && /Mac/.test(navigator.platform);
 const NAME = isIOS ? 'Face ID' : isMac ? 'Touch ID or your passkey' : 'your passkey';
 
 const el = document.createElement('div'); el.id = 'wlclock'; el.hidden = true;
-el.innerHTML = `<div class="lbox"><div class="wlc big" role="img" aria-label="wholelottacontent"></div>
+el.innerHTML = `<div class="lbox"><img class="applogo" src="logo.jpg" alt=""><div class="wlc big" role="img" aria-label="wholelottacontent"></div>
 <div class="lscr"><span>LOCKED</span><i class="lines"></i></div>
 <button class="btn hot wide go" type="button">Unlock with ${NAME}</button>
 <p class="err" role="status"></p>
