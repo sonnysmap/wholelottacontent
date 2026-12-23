@@ -259,7 +259,8 @@ function devCell(p, i, n, a) {
   const issues = [!driveId(p.drive) && 'no video', !p.caption && 'no caption'].filter(Boolean);
   return `<div class="cell"><button class="devbtn" data-act="edit" data-id="${p.id}" aria-label="Edit ${esc(label(p))}">${device(p, i - 1, a)}</button>
   <div class="cap"><span class="n">#${i + 1}</span> ${esc(label(p))}${issues.length ? `<br><span class="warn">${issues.join(', ')}</span>` : ''}</div>
-  <div class="mv"><button data-act="up" data-id="${p.id}" aria-label="Move earlier">◀</button><input type="checkbox" data-posted="${p.id}" aria-label="Mark posted"><button data-act="down" data-id="${p.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move later">▶</button></div></div>`;
+  <div class="mv"><button data-act="up" data-id="${p.id}" aria-label="Move earlier">◀</button><input type="checkbox" data-posted="${p.id}" aria-label="Mark posted"><button data-act="down" data-id="${p.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move later">▶</button></div>
+  <button class="nextbtn" data-act="post-next" data-id="${p.id}">▲ POST NEXT</button></div>`;
 }
 
 /* ---------- actions ---------- */
@@ -269,6 +270,12 @@ function setPosted(id, on) {
     patchPost(id, {posted: Date.now()});
     flash('Marked posted on ' + acctName(p.acct), () => patchPost(id, {posted: null}));
   } else patchPost(id, {posted: null});
+}
+// Jump a video to the front of its account's queue, so it's the one to post today.
+function postNext(id) {
+  const p = posts.get(id); if (!p || p.posted) return;
+  const q = queueOf(p.acct), was = p.order; if (!q.length || q[0].id === id) { flash('Already up next'); return; }
+  patchPost(id, {order: (q[0].order || 0) - 1}); flash('Moved to the front: post this one next', () => patchPost(id, {order: was}));
 }
 function move(id, dir) {
   const p = posts.get(id); if (!p) return;
@@ -293,6 +300,7 @@ function editPost(id, acct) {
   <p class="small muted" id="cnt" style="margin:4px 0 0"></p>
   <button class="btn wide" style="margin-top:14px">${id ? 'Save' : 'Add to queue'}</button>
   ${id ? igBtn(p, 'wide') + ytBtn(p, 'wide') : ''}
+  ${id && !p.posted && queueOf(p.acct)[0] && queueOf(p.acct)[0].id !== id ? `<button type="button" class="btn sm wide" style="margin-top:10px" data-act="post-next" data-id="${id}">▲ Post this next</button>` : ''}
   ${id ? `<div class="row" style="margin-top:10px;justify-content:space-between"><button type="button" class="btn sm plain" data-act="dup" data-id="${id}">Duplicate</button><button type="button" class="btn sm plain" style="color:var(--bad)" data-act="del" data-id="${id}">Delete</button></div>` : ''}
   </form>`, el => {
     const f = el.querySelector('#pf');
@@ -429,6 +437,7 @@ document.addEventListener('click', e => {
     case 'acct-edit': editAcct(+t.dataset.acct || 0); break;
     case 'dup': { const p = posts.get(id); if (!p) break; closeSheet(); savePost({...p, id: uid(), posted: null, order: nextOrder(p.acct), created: Date.now()}); flash('Duplicated to the end of the queue'); break; }
     case 'del': closeSheet(); deletePost(id); break;
+    case 'post-next': closeSheet(); postNext(id); break;
     case 'up': move(id, -1); break;
     case 'down': move(id, 1); break;
     case 'unpost': setPosted(id, false); break;

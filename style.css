@@ -426,3 +426,4 @@ input[type=time],input[type=datetime-local],input[type=number]{width:100%;font:i
 .steps li{margin:4px 0}
 .tip .k.warn{background:#9d2a20}
 .chart g.early .bar{opacity:.4}
+.cell .nextbtn{margin-top:6px;background:none;border:1px dashed #3a3a42;border-radius:4px;color:var(--chroma);font:15px/1 var(--vt);letter-spacing:.05em;padding:5px 8px}
