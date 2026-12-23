@@ -506,7 +506,7 @@ function swapVideos() {
 }
 
 // Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
-const SEED_V = 7, seedState = {posts: false, meta: false, done: false, v: 0};
+const SEED_V = 8, seedState = {posts: false, meta: false, done: false, v: 0};
 function maybeSeed() {
   if (!seedState.posts || !seedState.meta || seedState.done || !window.CQ_SEED) return;
   seedState.done = true;
