@@ -34,8 +34,6 @@ const COVERS = [
 // The same cover can sit in another TikTok queue as a separate Drive copy, so also match on the song name opening the caption.
 const coverFor = p => COVERS.find(c => W().isVideo(p.drive, c[0])) || COVERS.find(c => String(p.caption || '').toLowerCase().startsWith(c[1].split(' (')[0].toLowerCase().replace(/\.$/, '')));
 const noAngles = s => String(s || '').replace(/[ \t]*[<>]+/g, ''); // YouTube refuses < and >
-// Videos longer than a minute (seconds). YouTube blocks a Short over 1 minute if it gets a copyright claim.
-const LONG = {'1dBhLs76LjUNPKhydKdcEBk1HF6xYz-6v': 71, '1eWgTf34mGH5DdAE5izOWZcyOvGjHLwLB': 61, '1PEYAIutykhzcTNJr7MNp7Gk-zPeVuLti': 114};
 
 let cfg = {}, seed = null, view = 'next', pickAcct = 0;
 const items = new Map(), got = {cq_yt: false, cq_ytq: false};
@@ -117,7 +115,17 @@ function fixNames() {
 // Use the video that replaced an item's own (CQ_SWAPS in seed.js).
 function swapVideos() {
   const A = W(); if (!A || !A.store || !got.cq_ytq) return;
-  [...items.values()].forEach(it => { const ch = A.swapChange(it, null); if (ch) patchItem(it.id, ch); });
+  [...items.values()].forEach(it => {
+    const ch = A.swapChange(it, null); if (!ch) return;
+    // A Short's words come from the TikTok caption, so a corrected song credit goes in here too.
+    const x = (window.CQ_SWAPS || []).find(s => s.was && s.old === A.driveId(it.drive));
+    if (x && it.desc === x.was) {
+      const p = {...it, caption: x.was}, tags = A.normTags(it.tags) === A.normTags(x.wasTags) ? x.tags : it.tags;
+      if (it.title === draftTitle(p)) ch.title = draftTitle({...p, caption: x.caption, tags});
+      ch.desc = x.caption; ch.tags = tags;
+    }
+    patchItem(it.id, ch);
+  });
 }
 function maybeSeed() {
   fixNames(); swapVideos();
@@ -176,7 +184,7 @@ function card(it, slot) {
   <div class="vbtns">${id ? `<a class="btn sm hot" href="${A.dlUrl(id)}" target="_blank" rel="noopener" data-act="dl" data-did="${id}" data-name="${e_(name(it))}">${A.dlLabel(id)}</a>` : `<button class="btn sm" data-act="yt-edit" data-id="${it.id}">Add Drive link</button>`}<a class="btn sm plain" href="${STUDIO}" target="_blank" rel="noopener">Open Studio ↗</a></div>
   <div class="field${it.title ? '' : ' missing'}"><div class="lab">TITLE<button class="copy" data-act="yt-copy" data-what="title" data-id="${it.id}">COPY</button></div>${it.title ? e_(it.title) : 'No title yet'}</div>
   <div class="field${text ? '' : ' missing'}"><div class="lab">DESCRIPTION<button class="copy" data-act="yt-copy" data-what="desc" data-id="${it.id}">COPY</button></div>${text ? e_(text) : 'No description yet'}</div>
-  ${LONG[id] ? `<p class="small warnline">⚠ This one is ${LONG[id]} seconds. If a Short over a minute gets a copyright claim, YouTube blocks it.</p>` : isCover(it) ? '<p class="small ytnote">A copyright claim on a cover is normal, and it isn\'t a strike.</p>' : ''}
+  ${isCover(it) ? '<p class="small ytnote">A copyright claim on a cover is normal, and it isn\'t a strike.</p>' : ''}
   <button class="btn wide hot" data-act="yt-set" data-at="${slot}" data-id="${it.id}">✓ Scheduled for ${e_(shortWhen(slot))}</button>
   <div class="ytalt"><button class="btn sm plain" data-act="yt-when" data-id="${it.id}">Other time</button><button class="btn sm plain" data-act="yt-now" data-id="${it.id}">Posted now</button><button class="btn sm plain" data-act="yt-later" data-id="${it.id}">Skip</button></div>
   </div>`;
