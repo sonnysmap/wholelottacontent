@@ -497,7 +497,7 @@ function start(s) {
 function swapVideos() {
   if (!seedState.done) return; // the first load has to match videos by their old links
   let n = 0;
-  [...posts.values()].forEach(p => { const ch = swapChange(p, p.acct); if (!ch) return; ch.updated = Date.now(); posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); if (!p.posted) n++; });
+  [...posts.values()].forEach(p => { const copy = (swapFor(p.drive, p.acct) || {}).copy, ch = swapChange(p, p.acct); if (!ch) return; ch.updated = Date.now(); posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); if (!p.posted && !copy) n++; });
   if (n) flash(`${n} new cut${n > 1 ? 's are' : ' is'} in your queues`);
 }
 
