@@ -81,7 +81,7 @@ label.f{display:block;font:18px var(--vt);letter-spacing:.05em;text-transform:up
 /* ---------- screens ---------- */
 .scr{container-type:inline-size;position:relative;aspect-ratio:4/3;border-radius:14% / 12%;overflow:hidden;background:#111;box-shadow:inset 0 0 22px rgba(0,0,0,.85),0 0 0 3px #0b0b0b}
 .scr.green{background:radial-gradient(120% 100% at 50% 45%,#5df08a 0%,var(--chroma) 45%,#2bb85a 100%);box-shadow:inset 0 0 24px rgba(0,40,10,.55),0 0 0 3px #0b0b0b,0 0 26px rgba(62,224,111,.28)}
-.scr img,.scr iframe,.scr video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.scr img,.scr iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
 .scr.off img{filter:grayscale(1) brightness(.55) contrast(1.2)}
 .scr .lines{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
 .scr .glare{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 45% at 30% 22%,rgba(255,255,255,.22),transparent 70%),radial-gradient(130% 110% at 50% 50%,transparent 55%,rgba(0,0,0,.55) 100%)}

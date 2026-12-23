@@ -477,9 +477,8 @@ const DRIVE_API = 'https://console.cloud.google.com/apis/library/drive.googleapi
 const KEYS = 'https://console.cloud.google.com/apis/credentials?project=themap-b9c29';
 // Fetch a Drive video into a File. onPct gets 0-100. Throws {kind, msg}; prepHelp(err) explains it.
 async function fetchDrive(did, name, onPct) {
-    const key = (window.FIREBASE_CONFIG || {}).apiKey, own = did.startsWith('cuts/'); // a re-edited video that lives with the app
-    const r = await fetch(own ? did : `https://www.googleapis.com/drive/v3/files/${did}?alt=media&key=${key}`);
-    if (own && !r.ok) throw new Error('the video didn\'t load (HTTP ' + r.status + ')');
+    const key = (window.FIREBASE_CONFIG || {}).apiKey;
+    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${did}?alt=media&key=${key}`);
     if (!r.ok) {
       const j = await r.json().catch(() => ({})), msg = (j.error && j.error.message) || 'HTTP ' + r.status;
       throw {kind: /has not been used|is disabled/i.test(msg) ? 'api' : /blocked|API_KEY_SERVICE_BLOCKED|referer/i.test(msg) ? 'key' : r.status === 404 || r.status === 403 ? 'share' : 'other', msg};

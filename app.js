@@ -71,20 +71,19 @@ const thumbUrl = id => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w320
 // Prefer our own poster (a frame picked past any black intro); fall back to Drive's first-frame thumbnail.
 const POSTERS = new Set(window.CQ_POSTERS || []);
 const posterUrl = id => POSTERS.has(id) ? 'posters/' + id + '.jpg' : thumbUrl(id);
-// A post can use a re-edited version of its video, kept in cuts/ next to the app. Its Drive link stays as the original.
-const cutUrl = p => p && /^[\w-]+$/.test(p.cut || '') ? 'cuts/' + p.cut + '.mp4' : '';
-const cutPoster = p => cutUrl(p).replace('.mp4', '.jpg');
 
 // The replacement for a video, if it has one (CQ_SWAPS in seed.js). acct is null for IG HUB and YT HUB.
 function swapFor(url, acct) {
   const id = driveId(url), l = id ? (window.CQ_SWAPS || []).filter(x => x.old === id) : [];
   return (acct != null && l.find(x => x.acct === acct)) || l.find(x => x.acct == null) || (acct == null ? l[0] : null) || null;
 }
+// Whether a link is this video, or the one that replaced it.
+const isVideo = (url, id) => { const d = driveId(url); return d === id || (window.CQ_SWAPS || []).some(x => x.old === id && x.now === d); };
 // What changes on a post or item when its video is swapped.
 function swapChange(p, acct) {
   const x = swapFor(p.drive, acct); if (!x) return null;
   const ch = {drive: viewUrl(x.now)};
-  if (p.cut) ch.cut = '';
+  if (p.cut) ch.cut = ''; // left over from when new cuts lived next to the app
   if (x.was && p.caption === x.was) { ch.caption = x.caption; if (x.wasTags && normTags(p.tags) === normTags(x.wasTags)) ch.tags = normTags(x.tags); }
   return ch;
 }
@@ -134,7 +133,7 @@ function screen(p, a, opts = {}) {
     const st = opts.state === 'posted' ? '<span class="osd tr ok">POSTED ✓</span>' : opts.state === 'empty' ? '<span class="osd tr">NO SIGNAL</span>' : '<span class="osd tr rec">● REC</span>';
     osd = `<span class="osd tl">CAM 0${a + 1} ${esc(acctName(a))}</span>${st}<span class="osd bl" data-clock>${clock()}</span>${opts.play && id ? `<span class="osd br">▶ PLAY</span>` : opts.count ? `<span class="osd br">${opts.count}</span>` : ''}`;
   }
-  return `<div class="scr${id ? '' : ' green'}${opts.state === 'posted' ? ' off' : ''}" ${opts.play && id ? `data-act="play" data-id="${p.id}" role="button" aria-label="Play video"` : ''}>${id ? `<img alt="" loading="lazy" src="${cutPoster(p) || posterUrl(id)}" data-thumb="${id}">` : ''}${osd}<i class="lines"></i><i class="glare"></i></div>`;
+  return `<div class="scr${id ? '' : ' green'}${opts.state === 'posted' ? ' off' : ''}" ${opts.play && id ? `data-act="play" data-id="${p.id}" role="button" aria-label="Play video"` : ''}>${id ? `<img alt="" loading="lazy" src="${posterUrl(id)}" data-thumb="${id}">` : ''}${osd}<i class="lines"></i><i class="glare"></i></div>`;
 }
 function tv(a, inner) {
   return `<div class="tv tv-${TV_STYLES[a % TV_STYLES.length]}"><div class="bezel">${inner}</div><div class="side"><i class="knob"></i><i class="knob sm"></i><i class="grille"></i></div></div>`;
@@ -185,14 +184,13 @@ async function ttDownload(btn) {
     else { btn.textContent = '↓ Download'; saveFile(file); }
   } catch (err) {
     dls.delete(did); btn.textContent = '↓ Download';
-    openSheet(`<div class="row"><h2 class="grow" style="margin:0">Couldn't download</h2><button class="icon" data-act="close">✕</button></div><p class="small">${err && err.kind ? I.prepHelp(err) : esc(String(err && err.message || err))}</p><a class="btn wide plain" href="${did.startsWith('cuts/') ? did : viewUrl(did)}" target="_blank" rel="noopener">${did.startsWith('cuts/') ? 'Open the video instead' : 'Open in Drive instead'}</a>`);
+    openSheet(`<div class="row"><h2 class="grow" style="margin:0">Couldn't download</h2><button class="icon" data-act="close">✕</button></div><p class="small">${err && err.kind ? I.prepHelp(err) : esc(String(err && err.message || err))}</p><a class="btn wide plain" href="${viewUrl(did)}" target="_blank" rel="noopener">Open in Drive instead</a>`);
   }
 }
 const dlLabel = id => dls.get(id) && dls.get(id).file && window.IGHUB && window.IGHUB.touch ? '↓ Save video' : '↓ Download';
 function videoButtons(p) {
   const id = driveId(p.drive);
   if (!id) return `<div class="row vbtns"><span class="warn small">No video link yet</span><button class="btn sm" data-act="edit" data-id="${p.id}">Add Drive link</button></div>`;
-  if (cutUrl(p)) return `<div class="vbtns"><a class="btn sm hot" href="${cutUrl(p)}" target="_blank" rel="noopener" data-act="dl" data-did="${cutUrl(p)}" data-name="${esc(label(p))}">${dlLabel(cutUrl(p))}</a><a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Original in Drive</a></div><p class="small muted" style="margin:6px 0 0">New cut</p>`;
   return `<div class="vbtns"><a class="btn sm hot" href="${dlUrl(id)}" target="_blank" rel="noopener" data-act="dl" data-did="${id}" data-name="${esc(label(p))}">${dlLabel(id)}</a><a class="btn sm plain" href="${viewUrl(id)}" target="_blank" rel="noopener">Open in Drive</a></div>`;
 }
 // The post details, lit up like a film projection on a dark wall.
@@ -289,7 +287,6 @@ function editPost(id, acct) {
   <label class="f">Account</label><select name="acct">${IDX.map(i => `<option value="${i}" ${p.acct === i ? 'selected' : ''}>${esc(acctName(i))}</option>`).join('')}</select>
   <label class="f">Google Drive video link</label><input type="text" name="drive" value="${esc(p.drive)}" placeholder="https://drive.google.com/file/d/…" autocomplete="off">
   <p class="small muted" id="dhint" style="margin:4px 0 0"></p>
-  ${id && cutUrl(p) ? `<p class="small muted" style="margin:4px 0 0">This post uses a new cut of that video. <button type="button" class="link small" data-act="uncut" data-id="${id}">Use the original instead</button></p>` : ''}
   <label class="f">Label (only you see this)</label><input type="text" name="title" value="${esc(p.title)}" placeholder="e.g. Chorus snippet, studio clip">
   <label class="f">Caption</label><textarea name="caption" placeholder="What you'd type in TikTok's caption box">${esc(p.caption)}</textarea>
   <label class="f">Hashtags</label><textarea name="tags" style="min-height:60px" placeholder="#newmusic #rnb #fyp">${esc(p.tags)}</textarea>
@@ -307,7 +304,6 @@ function editPost(id, acct) {
       e.preventDefault();
       const a = +f.acct.value;
       const data = {acct: a, drive: f.drive.value.trim(), title: f.title.value.trim(), caption: f.caption.value.trim(), tags: normTags(f.tags.value)};
-      if (id && p.cut && driveId(data.drive) !== driveId(p.drive)) data.cut = ''; // a new link replaces the re-edited version too
       if (id) { const moved = a !== p.acct && !p.posted; savePost({...p, ...data, ...(moved ? {order: nextOrder(a)} : {})}); flash('Saved'); }
       else { savePost({id: uid(), ...data, posted: null, order: nextOrder(a), created: Date.now()}); flash('Added to ' + acctName(a)); }
       closeSheet(); render();
@@ -426,14 +422,13 @@ document.addEventListener('click', e => {
       if (!txt) { flash('Nothing to copy yet'); break; } copyText(txt, t); break; }
     case 'edit': editPost(id); break;
     case 'channel': openChannel(+t.dataset.acct || 0); break;
-    case 'play': { const p = posts.get(id), did = p && driveId(p.drive); if (!did) break; t.innerHTML = cutUrl(p) ? `<video src="${cutUrl(p)}" poster="${cutPoster(p)}" controls autoplay playsinline></video>` : `<iframe src="https://drive.google.com/file/d/${did}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe><i class="lines"></i>`; t.removeAttribute('data-act'); break; }
+    case 'play': { const p = posts.get(id), did = p && driveId(p.drive); if (!did) break; t.innerHTML = `<iframe src="https://drive.google.com/file/d/${did}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe><i class="lines"></i>`; t.removeAttribute('data-act'); break; }
     case 'new': editPost(null, +t.dataset.acct || 0); break;
     case 'bulk': bulkAdd(+t.dataset.acct || 0); break;
     case 'bulk-do': doBulk(); break;
     case 'acct-edit': editAcct(+t.dataset.acct || 0); break;
     case 'dup': { const p = posts.get(id); if (!p) break; closeSheet(); savePost({...p, id: uid(), posted: null, order: nextOrder(p.acct), created: Date.now()}); flash('Duplicated to the end of the queue'); break; }
     case 'del': closeSheet(); deletePost(id); break;
-    case 'uncut': { const p = posts.get(id), was = p && p.cut; if (!was) break; closeSheet(); patchPost(id, {cut: ''}); flash('Back to the original video', () => patchPost(id, {cut: was})); break; }
     case 'up': move(id, -1); break;
     case 'down': move(id, 1); break;
     case 'unpost': setPosted(id, false); break;
@@ -526,14 +521,12 @@ function maybeSeed() {
   SEED.forEach(x => { const p = byDrive.get(driveId(x.drive) + '|' + x.acct); if (!p || !x.caption) return;
     if (!p.caption) { save(p, {caption: x.caption, tags: p.tags ? p.tags : normTags(x.tags)}); filled++; }
     else if (x.was && p.caption === x.was && p.caption !== x.caption) { save(p, {caption: x.caption}); filled++; } });
-  // Correct captions that credited the wrong song, then switch the starter covers still waiting to their new cuts.
+  // Correct captions that credited the wrong song.
   const fix = (p, x) => { const ch = {}; if (p.caption === x.was) ch.caption = x.caption; if (normTags(p.tags) === normTags(x.wasTags)) ch.tags = normTags(x.tags); return ch.caption ? ch : {}; };
-  let cuts = 0;
   if (seedState.v < 7) [...posts.values()].forEach(p => {
-    const c = !p.posted && !p.cut && (window.CQ_CUTS || []).find(x => x.acct === p.acct && x.drive === driveId(p.drive));
-    const ch = Object.assign({}, ...(window.CQ_FIXES || []).map(x => fix(p, x)), c ? {...(c.was ? fix(p, c) : {}), cut: c.cut} : {});
+    const ch = Object.assign({}, ...(window.CQ_FIXES || []).map(x => fix(p, x)));
     if (!Object.keys(ch).length) return;
-    save(p, ch); if (ch.cut) cuts++; else filled++; });
+    save(p, ch); filled++; });
   // Put each "Day N" series in day order, keeping the queue slots they already hold.
   if (seedState.v < 6) SERIES.forEach(ids => {
     const ps = ids.map(d => [...posts.values()].find(p => !p.posted && p.acct === 0 && driveId(p.drive) === d)).filter(Boolean);
@@ -545,14 +538,14 @@ function maybeSeed() {
   if (seedState.v < 6) IDX.forEach(a => { const q = queueOf(a); if (!q.length || !inSeries.has(driveId(q[0].drive))) return;
     const f = q.find(p => !inSeries.has(driveId(p.drive))); if (!f) return;
     save(f, {order: q[0].order - 1}); moved++; });
-  w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n, filled, moved, cuts}));
-  if (n || filled || moved || cuts) { flash(cuts ? `${cuts} new cuts are in your queues` : n ? `Loaded ${n} new video${n > 1 ? 's' : ''} from your Drive folder` : filled ? `Updated captions on ${filled} video${filled > 1 ? "s" : ""}` : 'Put your Day videos in order'); render(); }
+  w(store.set(COL.meta + '/seed', {v: SEED_V, at: Date.now(), added: n, filled, moved}));
+  if (n || filled || moved) { flash(n ? `Loaded ${n} new video${n > 1 ? 's' : ''} from your Drive folder` : filled ? `Updated captions on ${filled} video${filled > 1 ? "s" : ""}` : 'Put your Day videos in order'); render(); }
 }
 
 // What IG HUB (ig.js) and YT HUB (yt.js) borrow from this file.
 window.WLC = {
   get store() { return store; }, get loaded() { return loaded; }, posts, IDX, esc, uid, flash, openSheet, closeSheet, render, softRender,
-  driveId, swapChange, viewUrl, dlUrl, dlLabel, posterUrl, screen, tv, device, normTags, label, acctName, copyText, fullText, shortDate, today, ymd, clock,
+  driveId, isVideo, swapChange, viewUrl, dlUrl, dlLabel, posterUrl, screen, tv, device, normTags, label, acctName, copyText, fullText, shortDate, today, ymd, clock,
   setSpace, openSwitcher, editTikTok: id => editPost(id),
 };
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());

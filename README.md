@@ -6,7 +6,7 @@ A daily content queue: TikTok posts for four accounts. Each post holds a Google 
 - Syncs through the same Firebase project and login as MAP and Pocket Book. Data lives in Firestore under `users/<uid>/cq_posts` and `users/<uid>/cq_meta`.
 - Videos stay in Google Drive. For one-tap downloads, share the videos folder as "Anyone with the link can view".
 
-Re-edited versions of some videos live in `cuts/` (an `.mp4` and a poster `.jpg` each). A post with a `cut` field plays and downloads that file; its Drive link still points at the original. `CQ_CUTS` in `seed.js` says which post gets which.
+To replace a video everywhere it's queued, upload the new one to Drive and add a line to `CQ_SWAPS` in `seed.js`. Don't put videos in this repo.
 
 Host with GitHub Pages from the `main` branch root.
 

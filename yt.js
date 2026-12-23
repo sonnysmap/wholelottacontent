@@ -32,7 +32,7 @@ const COVERS = [
   ['1ZFCvPItcFxoElPzwgNjFXVpep5qtrMN-', 'Why I Do Em Like That (Westside Gunn piano cover)', 'piano version of "Why I Do Em Like That" by Westside Gunn', '#westsidegunn #hiphop #pianocover'],
 ];
 // The same cover can sit in another TikTok queue as a separate Drive copy, so also match on the song name opening the caption.
-const coverFor = p => COVERS.find(c => c[0] === W().driveId(p.drive)) || COVERS.find(c => String(p.caption || '').toLowerCase().startsWith(c[1].split(' (')[0].toLowerCase().replace(/\.$/, '')));
+const coverFor = p => COVERS.find(c => W().isVideo(p.drive, c[0])) || COVERS.find(c => String(p.caption || '').toLowerCase().startsWith(c[1].split(' (')[0].toLowerCase().replace(/\.$/, '')));
 const noAngles = s => String(s || '').replace(/[ \t]*[<>]+/g, ''); // YouTube refuses < and >
 // Videos longer than a minute (seconds). YouTube blocks a Short over 1 minute if it gets a copyright claim.
 const LONG = {'1dBhLs76LjUNPKhydKdcEBk1HF6xYz-6v': 71, '1eWgTf34mGH5DdAE5izOWZcyOvGjHLwLB': 61, '1PEYAIutykhzcTNJr7MNp7Gk-zPeVuLti': 114};
@@ -124,7 +124,7 @@ function maybeSeed() {
   const A = W(); if (!A || !A.store || !A.loaded || !got.cq_yt || !got.cq_ytq || seed || !A.posts.size) return;
   seed = {v: 1};
   const ps = [...A.posts.values()].sort((a, b) => a.acct - b.acct);
-  const ids = COVERS.map(c => ps.find(p => A.driveId(p.drive) === c[0])).filter(Boolean).map(p => p.id);
+  const ids = COVERS.map(c => ps.find(p => A.isVideo(p.drive, c[0]))).filter(Boolean).map(p => p.id);
   const n = sendPosts(ids);
   w(A.store.set('cq_yt/seed', {v: 1, at: Date.now(), added: n}));
 }
