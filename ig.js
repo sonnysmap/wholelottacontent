@@ -78,8 +78,13 @@ function fixNames() {
     const x = (window.CQ_FIXES || []).find(f => f.was === it.caption); if (!x) return;
     patchItem(it.id, {caption: x.caption, ...(A.normTags(it.tags) === x.wasTags ? {tags: x.tags} : {})}); });
 }
+// Use the video that replaced an item's own (CQ_SWAPS in seed.js).
+function swapVideos() {
+  const A = W(); if (!A || !A.store || !got.cq_igq) return;
+  [...items.values()].forEach(it => { if (it.status === 'posting') return; const ch = A.swapChange(it, null); if (ch) patchItem(it.id, ch); });
+}
 function maybeSeed() {
-  fixDeleted(); fixNames();
+  fixDeleted(); fixNames(); swapVideos();
   const A = W(); if (!A || !A.store || !A.loaded || !got.cq_ig || !got.cq_igq || seed || !A.posts.size) return;
   seed = {v: 1};
   const ps = [...A.posts.values()].filter(p => p.acct === SEED_ACCT).sort((a, b) => (!!a.posted - !!b.posted) || (a.order || 0) - (b.order || 0));

@@ -997,3 +997,9 @@ window.CQ_CUTS = [
 {"drive": "1wOqx2upv-ZK1qZR014f7rQCWNLm8m_hU", "acct": 2, "cut": "12-congratulations"},
 {"drive": "12rKxRTBco6q-INqTvgIJ6l7kHBmEvpRE", "acct": 2, "cut": "13-sunday-morning"}
 ];
+// Videos replaced for good: every post, Reel and Short still using "old" switches to "now" (Drive file ids).
+// "acct" limits a line to one TikTok account (0 iamsonnywright, 1 sonnyevrywhr, 2 sonnyisthesky). IG HUB and YT HUB
+// use the line without "acct", or the first one if they all have it. Add posters/<now>.jpg and list it in CQ_POSTERS.
+// Optional: was/caption and wasTags/tags, swapped only where the old wording is still there.
+window.CQ_SWAPS = [
+];

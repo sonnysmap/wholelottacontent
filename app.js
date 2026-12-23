@@ -75,6 +75,20 @@ const posterUrl = id => POSTERS.has(id) ? 'posters/' + id + '.jpg' : thumbUrl(id
 const cutUrl = p => p && /^[\w-]+$/.test(p.cut || '') ? 'cuts/' + p.cut + '.mp4' : '';
 const cutPoster = p => cutUrl(p).replace('.mp4', '.jpg');
 
+// The replacement for a video, if it has one (CQ_SWAPS in seed.js). acct is null for IG HUB and YT HUB.
+function swapFor(url, acct) {
+  const id = driveId(url), l = id ? (window.CQ_SWAPS || []).filter(x => x.old === id) : [];
+  return (acct != null && l.find(x => x.acct === acct)) || l.find(x => x.acct == null) || (acct == null ? l[0] : null) || null;
+}
+// What changes on a post or item when its video is swapped.
+function swapChange(p, acct) {
+  const x = swapFor(p.drive, acct); if (!x) return null;
+  const ch = {drive: viewUrl(x.now)};
+  if (p.cut) ch.cut = '';
+  if (x.was && p.caption === x.was) { ch.caption = x.caption; if (x.wasTags && normTags(p.tags) === normTags(x.wasTags)) ch.tags = normTags(x.tags); }
+  return ch;
+}
+
 /* ---------- text helpers ---------- */
 function normTags(s) {
   return String(s || '').split(/[\s,]+/).map(t => t.trim()).filter(Boolean).map(t => t[0] === '#' ? t : '#' + t)
@@ -464,19 +478,27 @@ function start(s) {
     posts.clear(); snap.docs.forEach(d => posts.set(d.id, {id: d.id, ...d.data()}));
     if (!snap.fromCache || snap.docs.length) loaded = true;
     if (!s.local) $('sync').textContent = snap.fromCache ? 'Offline' : 'Synced';
-    if (!snap.fromCache) { seedState.posts = true; maybeSeed(); if (window.YTHUB) window.YTHUB.maybeSeed(); }
+    if (!snap.fromCache) { seedState.posts = true; maybeSeed(); swapVideos(); if (window.YTHUB) window.YTHUB.maybeSeed(); }
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => {
     if (!snap.fromCache) { seedState.meta = true; const sd = snap.docs.find(d => d.id === 'seed'); seedState.v = sd ? (sd.data().v || 1) : 0; seedState.done = seedState.v >= SEED_V; }
     snap.docs.forEach(d => { if (d.id === 'accounts') { const l = d.data().list || []; accts = DEFAULT_ACCTS.map((x, i) => { const y = {...x, ...(l[i] || {})}; if (/^Account \d$/.test(y.name || '')) { y.name = x.name; if (!y.handle) y.handle = x.handle; } return y; }); } });
-    maybeSeed();
+    maybeSeed(); if (seedState.posts) swapVideos();
     softRender();
   }, () => {});
   if (window.IGHUB) ['cq_ig', 'cq_igq', 'cq_iglog'].forEach(c => s.watch(c, snap => { window.IGHUB.onSnap(c, snap); softRender(); }, () => {}));
   if (window.TTSTATS) ['cq_tt', 'cq_ttstat'].forEach(c => s.watch(c, snap => { window.TTSTATS.onSnap(c, snap); softRender(); }, () => {}));
   if (window.YTHUB) ['cq_yt', 'cq_ytq'].forEach(c => s.watch(c, snap => { window.YTHUB.onSnap(c, snap); softRender(); }, () => {}));
   setTimeout(() => { if (!loaded) { loaded = true; render(); } }, 6000);
+}
+
+// Point posts at the videos that replaced theirs, posted ones too, so the old files can be deleted from Drive.
+function swapVideos() {
+  if (!seedState.done) return; // the first load has to match videos by their old links
+  let n = 0;
+  [...posts.values()].forEach(p => { const ch = swapChange(p, p.acct); if (!ch) return; ch.updated = Date.now(); posts.set(p.id, {...p, ...ch}); w(store.update(COL.posts + '/' + p.id, ch)); if (!p.posted) n++; });
+  if (n) flash(`${n} new cut${n > 1 ? 's are' : ' is'} in your queues`);
 }
 
 // Load the videos from the Drive folder (seed.js) once, skipping any already in a queue.
@@ -530,7 +552,7 @@ function maybeSeed() {
 // What IG HUB (ig.js) and YT HUB (yt.js) borrow from this file.
 window.WLC = {
   get store() { return store; }, get loaded() { return loaded; }, posts, IDX, esc, uid, flash, openSheet, closeSheet, render, softRender,
-  driveId, viewUrl, dlUrl, dlLabel, posterUrl, screen, tv, device, normTags, label, acctName, copyText, fullText, shortDate, today, ymd, clock,
+  driveId, swapChange, viewUrl, dlUrl, dlLabel, posterUrl, screen, tv, device, normTags, label, acctName, copyText, fullText, shortDate, today, ymd, clock,
   setSpace, openSwitcher, editTikTok: id => editPost(id),
 };
 if (localStorage.getItem('cq-mode') === 'local' || !window.PBFB) start(localStore());

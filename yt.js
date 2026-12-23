@@ -114,8 +114,13 @@ function fixNames() {
   items.forEach(it => { const ch = {}; Object.entries(RENAME).forEach(([k, [a, b]]) => { if (it[k] === a) ch[k] = b; });
     if (Object.keys(ch).length) patchItem(it.id, ch); });
 }
+// Use the video that replaced an item's own (CQ_SWAPS in seed.js).
+function swapVideos() {
+  const A = W(); if (!A || !A.store || !got.cq_ytq) return;
+  [...items.values()].forEach(it => { const ch = A.swapChange(it, null); if (ch) patchItem(it.id, ch); });
+}
 function maybeSeed() {
-  fixNames();
+  fixNames(); swapVideos();
   const A = W(); if (!A || !A.store || !A.loaded || !got.cq_yt || !got.cq_ytq || seed || !A.posts.size) return;
   seed = {v: 1};
   const ps = [...A.posts.values()].sort((a, b) => a.acct - b.acct);
