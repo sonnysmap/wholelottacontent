@@ -14,7 +14,7 @@ const DEFAULTS = {days: [1, 3, 5, 0], time: '18:00', footer: 'more music on TikT
 
 // The covers the queue starts with, in order: Drive id, title, description, hashtags.
 const COVERS = [
-  ['1eWk3JxBb7Dc6I1E03qHvtiG1W7WcBt7U', 'Work Song (Hozier cover)', 'come and rest your bones with me\n\ncover of "Work Song" by Hozier', '#hozier #worksong #cover'],
+  ['1eWk3JxBb7Dc6I1E03qHvtiG1W7WcBt7U', 'Sunday Morning (Maroon 5 cover)', 'come and rest your bones with me\n\ncover of "Sunday Morning" by Maroon 5', '#maroon5 #sundaymorning #cover'],
   ['1SMJe1CLoUwe--S_Hv65NIxvNeDLltkX5', 'lovely (Billie Eilish & Khalid cover)', 'duet cover of "lovely" by Billie Eilish & Khalid', '#billieeilish #khalid #cover'],
   ['1jorqLz2OYcYy9hTTz8ptzVqqBg-t__F4', 'Turning Tables (Adele cover) on a grand piano', 'close enough to start a war\n\ncover of "Turning Tables" by Adele', '#adele #turningtables #pianocover'],
   ['1d06ZRCFATPO0zjMr08A0bhKa1vthkhqu', 'A Couple Minutes (Olivia Dean cover)', 'back on your sofa\n\ncover of "A Couple Minutes" by Olivia Dean', '#oliviadean #acoupleminutes #cover'],
@@ -32,7 +32,7 @@ const COVERS = [
   ['1ZFCvPItcFxoElPzwgNjFXVpep5qtrMN-', 'Why I Do Em Like That (Westside Gunn piano cover)', 'piano version of "Why I Do Em Like That" by Westside Gunn', '#westsidegunn #hiphop #pianocover'],
 ];
 // The same cover can sit in another TikTok queue as a separate Drive copy, so also match on the song name opening the caption.
-const coverFor = p => COVERS.find(c => c[0] === W().driveId(p.drive)) || COVERS.find(c => String(p.caption || '').toLowerCase().startsWith(c[1].split(' (')[0].toLowerCase()));
+const coverFor = p => COVERS.find(c => c[0] === W().driveId(p.drive)) || COVERS.find(c => String(p.caption || '').toLowerCase().startsWith(c[1].split(' (')[0].toLowerCase().replace(/\.$/, '')));
 const noAngles = s => String(s || '').replace(/[ \t]*[<>]+/g, ''); // YouTube refuses < and >
 // Videos longer than a minute (seconds). YouTube blocks a Short over 1 minute if it gets a copyright claim.
 const LONG = {'1dBhLs76LjUNPKhydKdcEBk1HF6xYz-6v': 71, '1eWgTf34mGH5DdAE5izOWZcyOvGjHLwLB': 61, '1PEYAIutykhzcTNJr7MNp7Gk-zPeVuLti': 114};
@@ -106,7 +106,16 @@ function sendPosts(ids) {
 }
 // First time in: the covers above, using whichever TikTok queue holds each video. Item ids come from the video,
 // so opening the app on two devices at once can't load them twice.
+// This cover was first loaded under the wrong song name. Fixes whichever parts still have the old wording.
+const RENAME = {title: ['Work Song (Hozier cover)', 'Sunday Morning (Maroon 5 cover)'], desc: ['come and rest your bones with me\n\ncover of "Work Song" by Hozier', 'come and rest your bones with me\n\ncover of "Sunday Morning" by Maroon 5'], tags: ['#hozier #worksong #cover', '#maroon5 #sundaymorning #cover']};
+let renamed = false;
+function fixNames() {
+  const A = W(); if (renamed || !A || !A.store || !got.cq_ytq) return; renamed = true;
+  items.forEach(it => { const ch = {}; Object.entries(RENAME).forEach(([k, [a, b]]) => { if (it[k] === a) ch[k] = b; });
+    if (Object.keys(ch).length) patchItem(it.id, ch); });
+}
 function maybeSeed() {
+  fixNames();
   const A = W(); if (!A || !A.store || !A.loaded || !got.cq_yt || !got.cq_ytq || seed || !A.posts.size) return;
   seed = {v: 1};
   const ps = [...A.posts.values()].sort((a, b) => a.acct - b.acct);
@@ -220,7 +229,7 @@ function vHow() {
   ${step(4, 'Schedule it', 'On the Visibility page pick Schedule, then set the day and time from the card.')}
   ${step(5, 'Press "Scheduled" here', 'The next video comes up. Repeat until the week is full.')}
   <h2>Good to know</h2><div class="receipt"><div class="rhead">YT HUB · SHORTS</div>
-  ${tip('TITLE', 'Song and artist go in the title', 'People search YouTube for songs, so "Work Song (Hozier cover)" is easier to find than a lyric.')}
+  ${tip('TITLE', 'Song and artist go in the title', 'People search YouTube for songs, so "Sunday Morning (Maroon 5 cover)" is easier to find than a lyric.')}
   ${tip('CLAIMS', 'Claims on covers are normal', 'A claim usually sends the ad money to the song\'s owner or blocks the video in some places. It isn\'t a strike.')}
   ${tip('1 MIN', 'Keep covers under a minute', 'YouTube blocks a Short over 1 minute if it gets a copyright claim. Every cover in the starting queue is under a minute.')}
   ${tip('TAGS', 'Three hashtags is enough', 'YouTube shows up to three by the title.')}
@@ -241,7 +250,7 @@ function editItem(id) {
   <label class="f">Title</label><input type="text" name="title" maxlength="${TITLE_MAX}" value="${e_(it.title)}" placeholder="Song (Artist cover)">
   <p class="small muted" id="ytcnt" style="margin:4px 0 0"></p>
   <label class="f">Description</label><textarea name="desc">${e_(it.desc)}</textarea>
-  <label class="f">Hashtags</label><input type="text" name="tags" value="${e_(it.tags)}" placeholder="#cover #hozier">
+  <label class="f">Hashtags</label><input type="text" name="tags" value="${e_(it.tags)}" placeholder="#cover #maroon5">
   <label class="f">Google Drive video link</label><input type="text" name="drive" value="${e_(it.drive)}" placeholder="https://drive.google.com/file/d/…" autocomplete="off">
   ${it.src ? '<p class="small muted">Editing here only changes the YouTube version.</p>' : ''}
   <button class="btn wide" style="margin-top:12px">${id ? 'Save' : 'Add to YouTube queue'}</button>

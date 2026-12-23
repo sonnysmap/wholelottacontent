@@ -1,7 +1,7 @@
-const V='wlc-18af9d5919';const FILES=["./", "index.html", "style.css", "app.js", "ig.js", "yt.js", "tt.js", "config.js", "vendor.js", "seed.js", "lock.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "wlc-mask.png", "ig-mask.png", "yt-mask.png", "grain.png", "fonts/figtree.woff2", "fonts/vt323.woff2"];
+const V='wlc-7c41e0cuts';const FILES=["./", "index.html", "style.css", "app.js", "ig.js", "yt.js", "tt.js", "config.js", "vendor.js", "seed.js", "lock.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "wlc-mask.png", "ig-mask.png", "yt-mask.png", "grain.png", "fonts/figtree.woff2", "fonts/vt323.woff2"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
-self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin||r.url.endsWith('.mp4'))return;
  e.respondWith(caches.open(V).then(async c=>{const hit=await c.match(r,{ignoreSearch:true})||(r.mode==='navigate'?await c.match('index.html'):null);
   const net=fetch(r).then(res=>{if(res.ok)c.put(r,res.clone());return res}).catch(()=>null);
   return hit||await net||new Response('Offline',{status:503})}))});

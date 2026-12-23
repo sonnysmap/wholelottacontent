@@ -70,8 +70,16 @@ function fixDeleted() {
   if (c.length === 1) { requeue(c[0].id, 'front'); A.flash(`"${c[0].title || 'Yesterday\'s video'}" is back at the front of the IG queue`); }
   saveCfg({fixDec21: c.length === 1 ? c[0].id : 'none:' + P.length});
 }
+// Captions that named the wrong song (CQ_FIXES in seed.js), on Reels that haven't gone out yet.
+let renamed = false;
+function fixNames() {
+  const A = W(); if (renamed || !A || !A.store || !got.cq_igq) return; renamed = true;
+  items.forEach(it => { if (it.status === 'posted' || it.status === 'posting') return;
+    const x = (window.CQ_FIXES || []).find(f => f.was === it.caption); if (!x) return;
+    patchItem(it.id, {caption: x.caption, ...(A.normTags(it.tags) === x.wasTags ? {tags: x.tags} : {})}); });
+}
 function maybeSeed() {
-  fixDeleted();
+  fixDeleted(); fixNames();
   const A = W(); if (!A || !A.store || !A.loaded || !got.cq_ig || !got.cq_igq || seed || !A.posts.size) return;
   seed = {v: 1};
   const ps = [...A.posts.values()].filter(p => p.acct === SEED_ACCT).sort((a, b) => (!!a.posted - !!b.posted) || (a.order || 0) - (b.order || 0));
@@ -464,8 +472,9 @@ const DRIVE_API = 'https://console.cloud.google.com/apis/library/drive.googleapi
 const KEYS = 'https://console.cloud.google.com/apis/credentials?project=themap-b9c29';
 // Fetch a Drive video into a File. onPct gets 0-100. Throws {kind, msg}; prepHelp(err) explains it.
 async function fetchDrive(did, name, onPct) {
-    const key = (window.FIREBASE_CONFIG || {}).apiKey;
-    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${did}?alt=media&key=${key}`);
+    const key = (window.FIREBASE_CONFIG || {}).apiKey, own = did.startsWith('cuts/'); // a re-edited video that lives with the app
+    const r = await fetch(own ? did : `https://www.googleapis.com/drive/v3/files/${did}?alt=media&key=${key}`);
+    if (own && !r.ok) throw new Error('the video didn\'t load (HTTP ' + r.status + ')');
     if (!r.ok) {
       const j = await r.json().catch(() => ({})), msg = (j.error && j.error.message) || 'HTTP ' + r.status;
       throw {kind: /has not been used|is disabled/i.test(msg) ? 'api' : /blocked|API_KEY_SERVICE_BLOCKED|referer/i.test(msg) ? 'key' : r.status === 404 || r.status === 403 ? 'share' : 'other', msg};

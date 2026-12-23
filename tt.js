@@ -37,7 +37,14 @@ const FIRST = [
   {acct: 1, views: 828, likes: 118, comments: 1, shares: 1, saves: 2, avgWatch: 4.9, full: 2.36, newFollowers: 1, len: 26.08, note: 'First post on this account.'},
 ];
 const SEED_V = 2;
+// Stats saved while that cover was called Work Song.
+let renamed = false;
+function fixNames() {
+  if (renamed || !got.cq_ttstat || !W().store) return; renamed = true;
+  stats.forEach(s => { if (/^work song by hozier/i.test(s.label || '')) saveStat({...s, label: 'sunday morning by maroon 5'}, true); });
+}
 function maybeSeed() {
+  fixNames();
   if (!got.cq_tt || !got.cq_ttstat || (seed && seed.v >= SEED_V) || !W().store) return;
   seed = {v: SEED_V, at: Date.now()};
   w(W().store.set('cq_tt/seed', seed));
@@ -202,7 +209,7 @@ function editStat(id, acct) {
   <form id="ttf">
   <label class="f">Account</label><select name="acct">${ACCTS().map(a => `<option value="${a}" ${s.acct === a ? 'selected' : ''}>@${e_(name(a))}</option>`).join('')}</select>
   <label class="f">Video</label><select name="postId">${vidOpts(s.acct)}</select>
-  <input type="text" name="label" value="${e_(s.label || '')}" placeholder="Label, e.g. Work Song cover" style="margin-top:8px">
+  <input type="text" name="label" value="${e_(s.label || '')}" placeholder="Label, e.g. Sunday Morning cover" style="margin-top:8px">
   <div class="row" style="gap:8px"><div class="grow"><label class="f">Posted on</label><input type="date" name="day" value="${e_(s.day || '')}"></div>
   <div class="grow"><label class="f">Read after</label><select name="hrs">${[[2, 'a couple of hours'], [6, '6 hours'], [24, '1 day'], [48, '2 days'], [168, '7 days'], [720, '30 days']].map(([v, l]) => `<option value="${v}" ${Math.abs((s.hrs || 24) - v) < 1 ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
   <div class="numgrid">${FIELDS.map(([k, l]) => `<label><span>${l}</span><input type="number" inputmode="decimal" min="0" step="any" name="${k}" value="${s[k] == null ? '' : s[k]}"></label>`).join('')}</div>
