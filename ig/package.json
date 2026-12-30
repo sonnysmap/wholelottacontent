@@ -1,0 +1,8 @@
+{
+  "name": "wlc-ig-job",
+  "private": true,
+  "type": "module",
+  "description": "IG HUB auto-poster for wholelottacontent (runs on GitHub Actions)",
+  "scripts": {"start": "node job.mjs", "test": "node test.mjs"},
+  "dependencies": {"firebase-admin": "^13.0.0"}
+}

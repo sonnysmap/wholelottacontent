@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {localParts, isDue, buildCaption, explain, specCheck, driveId} from './lib.mjs';
+const t = Date.UTC(2026, 11, 20, 23, 30); // 6:30pm New York
+assert.deepEqual(localParts(t, 'America/New_York'), {date: '2026-12-20', mins: 18 * 60 + 30});
+assert.equal(localParts(Date.UTC(2026, 11, 21, 4, 30), 'America/New_York').date, '2026-12-20');
+assert.equal(isDue(t, 'America/New_York', '18:00'), true);
+assert.equal(isDue(t, 'America/New_York', '19:00'), false);
+assert.equal(isDue(t, 'Europe/London', '23:00'), true);
+const tags = Array.from({length: 40}, (_, i) => '#t' + i).join(' ');
+assert.equal(buildCaption('hi', tags).split('#').length - 1, 30);
+assert.equal(buildCaption('', '#a #b'), '#a #b');
+assert.equal(buildCaption('cap', ''), 'cap');
+assert.equal(explain({code: 190, message: 'Error validating access token'}).systemic, true);
+assert.equal(explain({code: 'PROCESS', message: 'Error: bad'}).systemic, undefined);
+assert.equal(explain({code: 'UPLOAD', message: 'OAuthException in upload'}).systemic, undefined);
+assert.ok(specCheck({dur: 2, size: 1e6}).fail);
+assert.ok(specCheck({dur: 30, w: 1920, h: 1080, size: 1e7}).warn);
+assert.deepEqual(specCheck({dur: 30, w: 1080, h: 1920, size: 1e7}), {});
+assert.equal(driveId('https://drive.google.com/file/d/173uh8IzAWVnyIji3jaQMz7BrofHSuf1K/view'), '173uh8IzAWVnyIji3jaQMz7BrofHSuf1K');
+console.log('lib tests passed');
