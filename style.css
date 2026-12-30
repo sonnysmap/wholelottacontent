@@ -584,3 +584,14 @@ input[type=date]{width:100%;font:inherit;color:var(--text);background:#0d0d10;bo
 @font-face{font-family:"WLC Narrow";src:url(fonts/narrow.woff2) format("woff2");font-display:swap}
 #cmtap{min-height:64px;touch-action:manipulation}.cmshift{display:flex;gap:8px;margin:6px 0 10px}
 .cmline{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;margin-bottom:6px}.cmline span{font:18px var(--vt);color:var(--chroma)}.cmline b{font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+/* ---------- MANAGER ---------- */
+.mgbig{display:block;width:100%;text-align:left;background:#ffe04d;color:#17140a;border:0;border-radius:8px;padding:15px 16px;margin:14px 0 4px}
+.mgbig>*{display:block}.mgbig .mgk{font:19px/1 var(--vt);letter-spacing:.07em}.mgbig b{font-size:23px;line-height:1.2;font-weight:800;margin:9px 0 5px;overflow-wrap:anywhere}
+.mgbig .mgt{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}.mgbig .mgt i{font:18px/1 var(--vt);font-style:normal;background:#17140a;color:#ffe04d;border-radius:5px;padding:7px 9px 5px;text-transform:uppercase}
+.mgdot{width:42px;height:42px;border-radius:50%;flex:none;background:var(--c);color:#17140a;display:grid;place-items:center;font:25px/1 var(--vt);font-style:normal}
+.mgr{font:18px/1 var(--vt);font-style:normal;color:var(--chroma);flex:none;letter-spacing:.04em}.mgdim{opacity:.6}
+.mgchips{margin-top:22px}.mghead{display:flex;align-items:center;gap:13px;margin:16px 0 8px}.mghead h1{margin:0;overflow-wrap:anywhere;min-width:0}
+.mgdue{font-size:19px;margin:12px 0}.hmbox.mgok{background:var(--chroma);border-color:var(--chroma)}.mglink{color:var(--chroma)}
+.hmtwo>a.btn{display:grid;place-items:center;text-align:center;text-decoration:none}
+.hmep summary{list-style:none;cursor:pointer}.hmep summary::-webkit-details-marker{display:none}.hmep[open] summary em{transform:rotate(180deg)}.hmsub{width:calc(100% - 20px);margin-left:20px}
+.mgnote{border-left:4px solid #ffe04d;padding:3px 0 3px 13px;margin:14px 0;overflow-wrap:anywhere}.mgnote b{display:block;font:19px var(--vt);font-weight:400;letter-spacing:.05em;color:#ffe04d;text-transform:uppercase}

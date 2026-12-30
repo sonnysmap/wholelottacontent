@@ -505,7 +505,8 @@ function start(s) {
     softRender();
   }, () => {});
   if (window.IGHUB) ['cq_ig', 'cq_igq', 'cq_iglog'].forEach(c => s.watch(c, snap => { window.IGHUB.onSnap(c, snap); softRender(); }, () => {}));
-  if (window.HOMEHUB) ['cq_home', 'cq_hq'].forEach(c => s.watch(c, snap => { window.HOMEHUB.onSnap(c, snap); softRender(); }, () => {}));
+  if (window.HOMEHUB) ['cq_home', 'cq_hq', 'cq_find'].forEach(c => s.watch(c, snap => { window.HOMEHUB.onSnap(c, snap); softRender(); }, () => {}));
+  if (window.HOMEHUB) s.watch('releases', snap => { window.HOMEHUB.onSnap('releases', snap); softRender(); }, () => { window.HOMEHUB.mapError(); softRender(); }); // MAP's songs, only ever read
   if (window.TTSTATS) ['cq_tt', 'cq_ttstat'].forEach(c => s.watch(c, snap => { window.TTSTATS.onSnap(c, snap); softRender(); }, () => {}));
   if (window.VAULT) ['cq_posters', 'cq_meta'].forEach(c => s.watch(c, snap => { window.VAULT.onSnap(c, snap); softRender(); }, () => {}));
   if (window.YTHUB) ['cq_yt', 'cq_ytq'].forEach(c => s.watch(c, snap => { window.YTHUB.onSnap(c, snap); softRender(); }, () => {}));

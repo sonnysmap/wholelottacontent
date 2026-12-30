@@ -8,7 +8,7 @@ const LOOKS = [['words', 'Video + words'], ['over', 'All tracks'], ['full', 'Ful
 const SAY = {words: 'Your video with your song and the words on it.', over: 'Your whole Ableton arrangement over your video.', full: 'Up to four tracks, edge to edge over your video.', float: 'Up to three tracks floating over your video.', only: 'Just your Ableton. No video needed.'};
 // Ableton's own color bank, in its order. Track colors only ever come from here.
 const BANK = 'ff94a6 ffa529 cc9927 f7f47c bffb00 1aff2f 25ffa8 5cffe8 8bc5ff 5480e4 92a7ff d86ce4 e553a0 ffffff ff3636 f66c03 99724b fff034 87ff67 3dc300 00bfaf 19e9ff 10a4ee 007dc0 886ce4 b677c6 ff39d4 d0d0d0 e2675a ffa374 d3ad71 edffae d2e498 bad074 9bc48d d4fde1 cdf1f8 b9c1e3 cdbbe4 ae98e5 e5dce1 a9a9a9 c6928b b78256 99836a bfba69 a6be00 7db04d 88c2ba 9bb3c4 85a5c2 8393cc a595b5 bf9fbe bc7196 7b7b7b af3333 a95131 724f41 dbc300 85961f 539f31 0a9c8e 236384 1a2f96 2f52a2 624bad a34bad cc2e6e 3c3c3c'.split(' ').map(x => '#' + x);
-const S = {look: 'words', len: 15, song: null, songAt: 0, vid: null, vidAt: 0, als: null, bar1: 1, big: null, few: null, mix: null, at: 'mid', words: '', times: [], wt: [], wordsAt: 'low', wordsLook: 'white', tapBy: 'word', out: null};
+const S = {look: 'words', len: 15, song: null, songAt: 0, vid: null, vidAt: 0, als: null, bar1: 1, big: null, few: null, mix: null, at: 'mid', words: '', times: [], wt: [], wordsAt: 'low', wordsLook: 'white', tapBy: 'word', which: '', out: null};
 let root, cv, cx, vd, ac, run = null, tapping = null, note = '', idle = 0;
 const $ = q => root.querySelector(q);
 const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
@@ -246,11 +246,11 @@ function trackUi() {
   ${S.look === 'only' ? '' : `<label class="f">Where the tracks go</label>${chips('at', [['top', 'Top'], ['mid', 'Middle'], ['low', 'Bottom']], k => k === S.at)}`}`;
 }
 function wordUi() {
-  const box = $('#cmwords'), kit = window.HOMEHUB && window.HOMEHUB.lyrics ? window.HOMEHUB.lyrics() : '';
+  const box = $('#cmwords'), kit = window.HOMEHUB && window.HOMEHUB.lyrics ? window.HOMEHUB.lyrics(S.which) : '', name = window.HOMEHUB && window.HOMEHUB.title ? window.HOMEHUB.title(S.which) : '';
   if (!box.innerHTML) box.innerHTML = `<div class="hmsec"><h2>Words</h2><span>optional</span></div><textarea id="cmw" rows="5" maxlength="3000" placeholder="One line at a time. An empty line shows nothing." aria-label="Words on the video"></textarea><div id="cmwx"></div>`;
   const ta = $('#cmw'); if (document.activeElement !== ta) ta.value = S.words;
   const T = S.times, L = lines(), done = T.some(x => x != null);
-  $('#cmwx').innerHTML = `${kit && !S.words ? '<button class="btn sm" data-cm="kit">Use the lyrics from your song kit</button>' : ''}${S.words.trim() ? `${chips('wordsLook', [['white', 'White'], ['paper', 'On paper'], ['brat', 'Brat']], k => k === S.wordsLook)}${chips('wordsAt', [['top', 'Top'], ['mid', 'Middle'], ['low', 'Bottom']], k => k === S.wordsAt)}
+  $('#cmwx').innerHTML = `${S.words.trim() && !name ? '' : `<button class="hmrow" style="margin-top:8px" data-act="hm-clipsong"><span class="grow"><b>${name ? e(name) : 'Pick the song'}</b><small>${name ? kit ? 'Its lyrics are in your song kit' : 'No lyrics in its song kit yet' : 'From your songs in MAP'}</small></span><em class="mgr">${name ? 'CHANGE' : 'PICK'}</em></button>`}${kit && !S.words ? '<button class="btn sm" data-cm="kit">Use its lyrics</button>' : ''}${S.words.trim() ? `${chips('wordsLook', [['white', 'White'], ['paper', 'On paper'], ['brat', 'Brat']], k => k === S.wordsLook)}${chips('wordsAt', [['top', 'Top'], ['mid', 'Middle'], ['low', 'Bottom']], k => k === S.wordsAt)}
     ${S.wordsLook === 'brat' ? chips('tapBy', [['word', 'Tap every word'], ['line', 'Tap every line']], k => k === S.tapBy) : ''}<button class="btn wide" id="cmtap" data-cm="tap">${done ? 'Tap them in again' : 'Tap the words in'}</button>
     <p class="small muted">${done ? 'Showing where you tapped.' : `Spread out evenly for now. To time them, press this and tap when each ${byWord() ? 'word' : 'line'} starts.`}</p>
     ${done ? `<div class="cmshift"><button class="btn sm" data-cm="shift" data-d="-.05">◂ Sooner</button><button class="btn sm" data-cm="shift" data-d=".05">Later ▸</button></div>${L.map((l, i) => l ? `<div class="cmline"><span>${T[i] == null ? '--' : mmss(T[i])}</span><b>${e(l)}</b><button class="btn sm" data-cm="redo" data-v="${i}">Redo</button></div>` : '').join('')}` : ''}` : ''}`;
@@ -272,7 +272,7 @@ function click(x) {
   else if (k === 'track') { const few = S.look === 'full' || S.look === 'float', key = few ? 'few' : 'big', i = +v, max = S.look === 'float' ? 3 : 4; let L = S[key].slice(); if (L.includes(i)) L = L.filter(j => j !== i); else { L.push(i); if (few && L.length > max) L.shift(); } if (!L.length) { say('Keep at least one track.'); return; } S[key] = L; trackUi(); still(); }
   else if (k === 'mix') { const P = BANK.map((_, i) => i).filter(i => i !== 69).sort(() => Math.random() - .5); S.mix = S.als.tracks.map((_, i) => P[i % P.length]); trackUi(); still(); }
   else if (k === 'unmix') { S.mix = null; trackUi(); still(); }
-  else if (k === 'kit') { S.words = window.HOMEHUB.lyrics(); S.times = []; S.wt = []; wordUi(); still(); }
+  else if (k === 'kit') { S.words = window.HOMEHUB.lyrics(S.which); S.times = []; S.wt = []; wordUi(); still(); }
   else if (k === 'at') { S.at = v; trackUi(); still(); }
   else if (k === 'wordsAt' || k === 'wordsLook' || k === 'tapBy') { S[k] = v; wordUi(); still(); }
 }
@@ -280,7 +280,7 @@ function set(k, v) { S[k] = v; if (k === 'songAt' && S.times.length) { S.times =
 function input(x) {
   const t = x.target;
   if (t.dataset.cmr) { if (run) stop(); set(t.dataset.cmr, +t.value); }
-  else if (t.id === 'cmw') { if (run) stop(); const n = lines().length, had = !!S.words.trim(); S.words = t.value; S.wt = S.wt.map((l, i) => l && lines()[i] != null && split(lines()[i]).length === l.length ? l : null); if (lines().length !== n) S.times = []; S.wt = []; if (had !== !!S.words.trim() || !S.times.length) wordUi(); still(); }
+  else if (t.id === 'cmw') { if (run) stop(); const n = lines().length, had = !!S.words.trim(); S.words = t.value; S.wt = S.wt.map((l, i) => l && lines()[i] != null && split(lines()[i]).length === l.length ? l : null); if (lines().length !== n) { S.times = []; S.wt = []; } if (had !== !!S.words.trim() || !S.times.length) wordUi(); still(); }
   else if (t.id === 'cmbar1') { S.bar1 = clamp(Math.round(+t.value) || 1, 1, 999); still(); }
 }
 async function load(k, f) {
@@ -298,5 +298,5 @@ async function load(k, f) {
   } catch (err) { console.error(err); say(err.message || 'Couldn\'t open that file.'); }
   lookUi(); trimUi(); trackUi(); wordUi(); buttons(); seekStill();
 }
-window.CLIPS = {render(m) { if (!root) build(); if (m.firstChild !== root) { m.replaceChildren(root); wordUi(); seekStill(); } }, leave() { if (run) stop(); }, busy: () => !!run};
+window.CLIPS = {render(m) { if (!root) build(); if (m.firstChild !== root) { m.replaceChildren(root); wordUi(); seekStill(); } }, song(id) { S.which = id; if (root) wordUi(); }, leave() { if (run) stop(); }, busy: () => !!run};
 })();

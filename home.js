@@ -1,5 +1,6 @@
 // HOME — the room the app opens on. Ideas, one thing for today, a short practice, and RELEASE.
-// Firestore: users/<uid>/cq_home/{config,today,log,seed,r-<song>}, cq_hq/<item> (type: song, idea; person is from an older version and only kept), cq_memo/<idea> (audio).
+// Firestore: users/<uid>/cq_home/{config,today,log,seed,r-<song>}, cq_hq/<item> (type: song, idea; person is from an older version and only kept), cq_memo/<idea> (audio), cq_find/<id> (places for MANAGER, see mgr.js; what you did with one is cq_home/f-<id>).
+// Reads, never writes, users/<uid>/releases: the songs and EPs in the MAP app. What HOME knows about one of them (kit, sent, guide) is in cq_home/r-map.<release>[.<track>].
 // This repo is public: keep personal details out of this file. They belong in the user's own data.
 (() => {
 'use strict';
@@ -137,9 +138,33 @@ function drop(id, word) { const it = items.get(id); if (!it) return; items.delet
   A().closeSheet(); A().render(); A().flash(word, () => { clearTimeout(t); save(it); }); }
 const of = type => [...items.values()].filter(x => x.type === type).sort((a, b) => (b.created || 0) - (a.created || 0));
 const songs = st => of('song').map(s => isOut(s) ? {...s, status: 'out'} : s).filter(s => !st || s.status === st); // a song whose date has passed is out
-const next = () => { const s = items.get(cfg().next); return s && s.type === 'song' ? s : null; };
+const next = () => song(cfg().next);
+
+/* ---------- songs from the MAP app: read only. MAP is where they get added, renamed, dated and deleted ---------- */
+const MAP = new Map(); let mapErr = false;
+const tracksOf = d => (Array.isArray(d.tracks) ? d.tracks : []).filter(t => t && t.id != null && !/[\/.]/.test(String(t.id)));
+const KINDS = {single: 'Single', album: 'Album'};
+function mapSong(id) { // 'map.<release>' is a single or a whole EP, 'map.<release>.<track>' is one song on it
+  const [, rid, tid] = String(id).split('.'), d = MAP.get(rid); if (!d) return null;
+  const T = tracksOf(d), t = tid ? T.find(x => String(x.id) === tid) : null; if (tid && !t) return null;
+  const name = String(d.title || '').trim() || 'Untitled', st = String(d.status || ''), out = st === 'Released', day = /^\d{4}-\d\d-\d\d$/.test(d.target || '') ? d.target : '';
+  return {id, type: 'song', map: true, rid, title: t ? String(t.title || '').trim() || 'Untitled' : name, on: t ? name : '', kind: T.length < 2 && d.kind !== 'album' && !t ? 'Single' : KINDS[d.kind] || 'EP', count: T.length, stage: (t && String(t.st || '')) || st,
+    status: out ? 'out' : /^(Planning|Writing)$/.test(st) ? 'idea' : 'fin', date: !out && day && until(day) >= 0 ? day : '', late: !out && day && until(day) < 0 ? day : '', only: T.length === 1 ? String(T[0].id) : '', clip: rel(id).clip || ''};
+}
+function song(id) { if (/^map\./.test(id || '')) return mapSong(id); const s = items.get(id); return s && s.type === 'song' ? s : null; }
+const mapList = () => [...MAP.entries()].sort((a, b) => (a[1].order ?? 1e9) - (b[1].order ?? 1e9)).map(([id]) => mapSong('map.' + id));
+// Rows for a "which song" sheet: singles are one row, EPs and albums open up into their songs. whole: the EP itself can be picked too.
+function songRows(act, whole) {
+  const row = (s, sub, on) => `<button class="hmrow${on ? ' hmsub' : ''}" data-act="${act}" data-id="${e(s.id)}">${on ? '' : disc(s)}<span class="grow"><b>${e(s.title)}</b><small>${e(sub)}</small></span></button>`;
+  const L = mapList(), one = s => { const T = tracksOf(MAP.get(s.rid)); if (T.length < 2) return row(s, [s.kind, s.stage].filter(Boolean).join(' · '));
+    return `<details class="hmep"><summary class="hmrow">${disc(s)}<span class="grow"><b>${e(s.title)}</b><small>${e([s.kind, plural(T.length, 'song'), s.stage].filter(Boolean).join(' · '))}</small></span><em class="mgr">▾</em></summary>${whole ? row(s, 'The whole ' + (s.kind === 'EP' ? 'EP' : s.kind.toLowerCase()), 1) : ''}${T.map(t => mapSong(s.id + '.' + t.id)).map(t => row(t, t.stage, 1)).join('')}</details>`; };
+  const mine = [...songs('out'), ...songs('fin'), ...songs('idea')];
+  return `${mapErr ? '<p class="small muted">Couldn\'t read your songs from MAP. Close the app and open it again.</p>' : ''}${L.length ? sec('From MAP', L.length) + L.map(one).join('') : A().store && A().store.local ? '<p class="small muted">Sign in to see your songs from MAP.</p>' : mapErr ? '' : '<p class="small muted">No songs in MAP yet.</p>'}${mine.length ? sec('Added here', mine.length) + mine.map(s => row(s, STAT[s.status] || '')).join('') : ''}`;
+}
 
 function onSnap(c, snap) {
+  if (c === 'releases') { MAP.clear(); mapErr = false; snap.docs.forEach(d => { if (!/[\/.]/.test(d.id)) MAP.set(d.id, d.data() || {}); }); return; }
+  if (c === 'cq_find') { M.onSnap(snap); return; }
   if (c === 'cq_home') { H = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); }
   else { items.clear(); snap.docs.forEach(d => items.set(d.id, {id: d.id, ...d.data()})); }
   if (!snap.fromCache) got[c] = true;
@@ -151,17 +176,18 @@ function onSnap(c, snap) {
 
 /* ---------- today's one thing ---------- */
 const until = date => Math.round((new Date(date + 'T12:00').getTime() - new Date(A().today() + 'T12:00').getTime()) / DAY);
-const isOut = s => s.status === 'out' || (s.date && until(s.date) <= 0);
+const isOut = s => s.status === 'out' || s.map ? s.status === 'out' : !!(s.date && until(s.date) <= 0);
 const rel = id => H['r-' + id] || {};
 function suggestions() {
-  const out = [], n = next(), add = (k, t, go) => out.push({k, t, go});
+  const m = M.today(), out = [...m.soon], n = next(), add = (k, t, go) => out.push({k, t, go});
   if (n) {
     const sent = rel(n.id).sent || {}, done = rel(n.id).guide || {}, is = isOut(n), d = n.date ? until(n.date) : null;
-    if (!is && d == null) add('date', `Set a date for ${n.title}`, 'hm:release');
+    if (!is && d == null && !n.map) add('date', `Set a date for ${n.title}`, 'hm:release');
     if (!is && d != null) { if (!sent.spotify && d >= 7) add('spotify', `Pitch ${n.title} to Spotify`, 'hm:release'); else if (!sent.amazon) add('amazon', `Pitch ${n.title} to Amazon Music`, 'hm:release'); }
     GUIDE.filter(g => is ? g[0] >= 0 : g[0] < 0).flatMap(g => g[2]).filter(([k]) => !done[k] && k !== 'g-pitch').slice(0, 2).forEach(([k, x]) => add(k, `${n.title}: ${x[0].toLowerCase() + x.slice(1)}`, 'hm:release'));
     if (is) { const p = PLACES.find(x => x.g !== 'before' && (x.g !== 'sites' || x.free) && !sent[x.id]); if (p) add('o-' + p.id, `Send ${n.title} to ${p.t}`, 'hm:release'); }
   } else add('pick', 'Pick your next drop', 'hm:release');
+  out.push(...m.later);
   add('memo', 'Record one new idea', 'hm:record');
   if (of('idea').some(i => i.kind === 'memo')) add('replay', 'Play back an old voice memo', 'hm:ideas');
   add('photo', 'Peg up a photo that looks like your next song', 'hm:ideas');
@@ -288,7 +314,7 @@ function vRelease() {
     ${site === 'blogs' ? sec('Messages to copy') + '<div class="row"><button class="btn sm" data-act="hm-mail" data-id="blog">Blog</button><button class="btn sm" data-act="hm-mail" data-id="curator">Playlist curator</button><button class="btn sm" data-act="hm-mail" data-id="follow">Follow-up</button></div>' : site === 'radio' ? '<div class="row" style="margin-top:14px"><button class="btn sm" data-act="hm-mail" data-id="follow">Follow-up message</button></div>' : ''}`; }
   const before = sec('Before it comes out', cnt(by('before'))) + by('before').map(p => placeRow(p, s)).join(''), after = sec('Once it\'s out', cnt(by('after'))) + by('after').map(p => placeRow(p, s)).join('');
   const tot = PLACES.filter(p => sent[p.id]).length, g = s ? rel(s.id).guide || {} : {}, all = GUIDE.flatMap(x => x[2]), kit = KIT.filter(k => kitVal(s, k[0])).length;
-  const top = s ? `<h1>${e(s.title)}</h1><p class="muted small">${isOut(s) ? 'Out' + (s.date ? ' since ' + niceDate(s.date) : ' now') : s.date ? `Comes out ${niceDate(s.date)}, ${plural(until(s.date), 'day')} away` : 'No date yet'} · sent to ${tot} of 25</p><div class="hmtwo"><button class="btn" data-act="hm-pick">Change song</button><button class="btn${s.date ? '' : ' hot'}" data-act="hm-date">${s.date ? 'Change date' : 'Set the date'}</button></div><button class="link small" style="margin-top:12px" data-act="hm-song" data-id="${s.id}">Edit ${e(s.title)}</button>`
+  const top = s ? `<h1>${e(s.title)}</h1><p class="muted small">${isOut(s) ? 'Out' + (s.date ? ' since ' + niceDate(s.date) : ' now') : s.date ? `Comes out ${niceDate(s.date)}, ${plural(until(s.date), 'day')} away` : 'No date yet'} · sent to ${tot} of 25</p><div class="hmtwo"><button class="btn" data-act="hm-pick">Change song</button>${s.map ? `<button class="btn" data-act="hm-song" data-id="${e(s.id)}">TV video</button></div><p class="small muted" style="margin:12px 0 0">${s.on ? `From ${e(s.on)} in MAP. ` : `${s.kind} from MAP. `}${s.late ? `Its date there, ${niceDate(s.late)}, has passed. ` : ''}Change the name or date in MAP and it changes here.</p>` : `<button class="btn${s.date ? '' : ' hot'}" data-act="hm-date">${s.date ? 'Change date' : 'Set the date'}</button></div><button class="link small" style="margin-top:12px" data-act="hm-song" data-id="${s.id}">Edit ${e(s.title)}</button>`}`
     : `${head('25 places to send your next song', 'Pick a song to keep track of what you\'ve sent. The links all work now.')}<button class="btn hot wide" data-act="hm-pick">Pick a song</button>`;
   return `${top}
   <button class="hmrow" data-act="hm-guide" style="margin-top:16px"><span class="grow"><b>Lil release guide</b><small>What to do, week by week</small></span><em class="hmnum">${Object.keys(g).filter(k => g[k]).length}/${all.length}</em></button>
@@ -298,8 +324,8 @@ function vRelease() {
   <p class="muted small">Apple Music and Deezer only take pitches from labels and distributors, so ask yours.</p>`;
 }
 // key, label, belongs to the song (1) or to you (0), long text
-const KIT = [['artist', 'Artist name', 0], ['city', 'City', 0], ['email', 'Your email', 0], ['ig', 'Instagram', 0], ['bio', 'Short bio', 0, 1], ['line', 'One line about the song', 1], ['stream', 'Streaming link', 1], ['wav', 'WAV download link (Drive or Dropbox)', 1], ['photos', 'Photos and cover link', 1], ['credits', 'Credits: writers, producers, features', 1, 1], ['lyrics', 'Lyrics', 1, 1]];
-const kitVal = (s, k) => { const d = KIT.find(x => x[0] === k); return String((d && !d[2] ? prof()[k] : s && (rel(s.id).kit || {})[k]) || '').trim(); };
+const KIT = [['artist', 'Artist name', 0], ['city', 'City', 0], ['email', 'Your email', 0], ['ig', 'Instagram', 0], ['bio', 'Short bio', 0, 1], ['links', 'Links to your music', 0, 1], ['live', 'Live video link', 0], ['press', 'Link to photos of you', 0], ['line', 'One line about the song', 1], ['stream', 'Streaming link', 1], ['wav', 'WAV download link (Drive or Dropbox)', 1], ['photos', 'Photos and cover link', 1], ['credits', 'Credits: writers, producers, features', 1, 1], ['lyrics', 'Lyrics', 1, 1]];
+const kitVal = (s, k) => { const d = KIT.find(x => x[0] === k); return String((d && !d[2] ? prof()[k] : s && ((rel(s.id).kit || {})[k] || (s.on && 'map.' + s.rid + '.' + rel('map.' + s.rid).only === s.id && (rel('map.' + s.rid).kit || {})[k]))) || '').trim(); };
 const setRel = (id, f) => { setH('r-' + id, f); A().render(); };
 
 /* ---------- draft emails: anything not filled in stays in [brackets] ---------- */
@@ -329,11 +355,12 @@ function mailSheet(id) {
     box.addEventListener('click', x => { const b = x.target.closest('[data-k]'); if (b) A().copyText(b.dataset.k === 'to' ? p.mail : draft(kind, get(), id === 'kexp')[b.dataset.k], b); });
   });
 }
-function kitSheet() {
-  const s = next(), row = ([k, l, mine, long]) => `<label class="f">${e(l)}</label>${long ? `<textarea name="k_${k}" style="min-height:${k === 'lyrics' ? 140 : 70}px">${e(kitVal(s, k))}</textarea>` : `<input type="text" name="k_${k}" value="${e(kitVal(s, k))}" autocomplete="off">`}`;
-  A().openSheet(`${sheetHead('Song kit')}<form id="hmk">${s ? sec(e(s.title)) + KIT.filter(k => k[2]).map(row).join('') : '<p class="small muted">Pick a song in RELEASE to fill in its links and lyrics too.</p>'}${sec('You', 'same every time')}${KIT.filter(k => !k[2]).map(row).join('')}<button class="btn hot wide" style="margin-top:14px">Save</button></form>`, el => {
+function kitSheet(s = next(), you = false, at = '') {
+  const row = ([k, l, mine, long]) => `<label class="f">${e(l)}</label>${long ? `<textarea name="k_${k}" style="min-height:${k === 'lyrics' ? 140 : 70}px">${e(kitVal(s, k))}</textarea>` : `<input type="text" name="k_${k}" value="${e(kitVal(s, k))}" autocomplete="off">`}`;
+  A().openSheet(`${sheetHead('Song kit')}<form id="hmk">${(p => you ? p.reverse() : p)([s ? sec(e(s.title)) + KIT.filter(k => k[2]).map(row).join('') : '<p class="small muted">Pick a song in RELEASE to fill in its links and lyrics too.</p>', sec('You', 'same every time') + KIT.filter(k => !k[2]).map(row).join('')]).join('')}<button class="btn hot wide" style="margin-top:14px">Save</button></form>`, el => {
+    const to = at && el.querySelector(`[name=k_${at}]`); if (to) { to.focus(); to.scrollIntoView({block: 'center'}); }
     el.querySelector('#hmk').addEventListener('submit', x => { x.preventDefault(); const V = x.target.elements, g = t => Object.fromEntries(KIT.filter(k => !!k[2] === t).map(k => [k[0], V['k_' + k[0]].value.trim()]));
-      setH('config', {profile: g(false)}); if (s) setH('r-' + s.id, {kit: g(true)}); A().closeSheet(); A().render(); A().flash('Saved'); });
+      setH('config', {profile: g(false)}); if (s) setH('r-' + s.id, {kit: g(true), ...(s.only ? {only: s.only} : {})}); A().closeSheet(); A().render(); A().flash('Saved'); });
   });
 }
 function guideSheet() {
@@ -342,25 +369,26 @@ function guideSheet() {
   ${GUIDE.map(([d, t, l]) => sec(t, s && s.date ? niceDate(A().ymd(new Date(new Date(s.date + 'T12:00').getTime() + d * DAY))) : '') + l.map(([k, x]) => `<button class="hmrow${g[k] ? ' sent' : ''}" data-act="hm-gtick" data-id="${k}" role="checkbox" aria-checked="${!!g[k]}"><i class="hmbox">${g[k] ? '✓' : ''}</i><span class="grow">${e(x)}</span></button>`).join('')).join('')}`);
 }
 function pickSheet() {
-  const S = [...songs('fin'), ...songs('idea'), ...songs('out')];
-  A().openSheet(`${sheetHead('Which song is next?')}<div style="margin-top:12px">${S.map(s => `<button class="hmrow" data-act="hm-picked" data-id="${s.id}">${disc(s)}<span class="grow"><b>${e(s.title)}</b><small>${STAT[s.status]}</small></span></button>`).join('')}</div><button class="btn wide" data-act="hm-song">+ Add a song</button>`);
+  A().openSheet(`${sheetHead('What\'s next?')}${songRows('hm-picked', true)}<button class="btn wide" style="margin-top:12px" data-act="hm-song">+ Add one that's not in MAP</button>`);
 }
 function dateSheet() {
-  const s = next(); if (!s) return pickSheet();
+  const s = next(); if (!s) return pickSheet(); if (s.map) return;
   A().openSheet(`${sheetHead('When does it come out?')}<form id="hmdt"><input type="date" name="d" required value="${e(s.date || '')}"><p class="small muted" style="margin-top:8px">Four weeks ahead leaves room for everything in the guide. Spotify needs at least 7 days.</p><button class="btn hot wide">Set the date</button></form>${s.date ? '<button class="btn sm plain" style="margin-top:10px" data-act="hm-nodate">Take the date off</button>' : ''}`, el => el.querySelector('form').addEventListener('submit', x => { x.preventDefault(); const d = x.target.elements.d.value; A().closeSheet(); patch(s.id, {date: d}); A().flash('Date set'); }));
 }
 
 /* ---------- songs for RELEASE, and ideas: add and edit ---------- */
-function songSheet(id) {
-  const s = items.get(id) || {title: '', clip: ''};
-  A().openSheet(`${sheetHead(id ? 'Song' : 'New song')}${id && s.clip ? `<div class="pv"><div class="scr" data-act="hm-play" data-id="${id}" role="button" aria-label="Play video"><img alt="" src="${A().posterUrl(s.clip)}" data-thumb="${s.clip}"><span class="osd br">▶ PLAY</span><i class="lines"></i><i class="glare"></i></div></div>` : ''}
-  <form id="hms"><label class="f">Title</label><input type="text" name="title" required maxlength="80" value="${e(s.title)}" placeholder="Working title is fine">
+function songSheet(id, forMgr) {
+  const s = song(id) || {title: '', clip: ''};
+  A().openSheet(`${sheetHead(s.map ? e(s.title) : id ? 'Song' : 'New song')}${id && s.clip ? `<div class="pv"><div class="scr" data-act="hm-play" data-id="${id}" role="button" aria-label="Play video"><img alt="" src="${A().posterUrl(s.clip)}" data-thumb="${s.clip}"><span class="osd br">▶ PLAY</span><i class="lines"></i><i class="glare"></i></div></div>` : ''}
+  <form id="hms">${s.map ? '' : `<label class="f">Title</label><input type="text" name="title" required maxlength="80" value="${e(s.title)}" placeholder="Working title is fine">`}
   <label class="f">Drive video link, for the TV</label><input type="text" name="clip" autocomplete="off" value="${s.clip ? e(A().viewUrl(s.clip)) : ''}" placeholder="Optional">
-  <button class="btn hot wide" style="margin-top:14px">${id ? 'Save' : 'Make it the next drop'}</button></form>
-  ${id ? `<button class="btn sm plain" style="margin-top:10px;color:var(--bad)" data-act="hm-del" data-id="${id}">Delete</button>` : ''}`, el => el.querySelector('#hms').addEventListener('submit', x => {
-    x.preventDefault(); const V = x.target.elements, D = {title: V.title.value.trim(), clip: A().driveId(V.clip.value)}; if (!D.title) return;
-    A().closeSheet(); const it = save(id ? {...items.get(id), ...D} : {id: A().uid(), type: 'song', status: 'fin', need: [], note: '', date: '', created: Date.now(), ...D});
-    if (!id) { setCfg({next: it.id}); go('release'); } A().flash('Saved'); }));
+  <button class="btn hot wide" style="margin-top:14px">${id ? 'Save' : forMgr ? 'Add it' : 'Make it the next drop'}</button></form>
+  ${id && !s.map ? `<button class="btn sm plain" style="margin-top:10px;color:var(--bad)" data-act="hm-del" data-id="${id}">Delete</button>` : ''}`, el => el.querySelector('#hms').addEventListener('submit', x => {
+    x.preventDefault(); const V = x.target.elements;
+    if (s.map) { A().closeSheet(); setRel(s.id, {clip: A().driveId(V.clip.value)}); A().flash('Saved'); return; }
+    const D = {title: V.title.value.trim(), clip: A().driveId(V.clip.value)}; if (!D.title) return;
+    A().closeSheet(); const it = save(id ? {...items.get(id), ...D} : {id: A().uid(), type: 'song', status: forMgr ? 'out' : 'fin', need: [], note: '', date: '', created: Date.now(), ...D});
+    if (!id && forMgr) { setCfg({mgrSong: it.id}); kitSheet(it, false, 'stream'); } else if (!id) { setCfg({next: it.id}); go('release'); } A().flash('Saved'); }));
 }
 let memoWatch = false;
 function watchMemos() { if (memoWatch) return; memoWatch = true; A().store.watch('cq_memo', snap => { snap.docs.forEach(d => memos.set(d.id, d.data())); document.querySelectorAll('[data-memo]').forEach(playMemo); }, () => { memoWatch = false; }); }
@@ -443,6 +471,7 @@ function menu() {
 /* ---------- actions ---------- */
 function toggleIn(field, k) { const s = next(); if (!s) { pickSheet(); return false; } const m = {...(rel(s.id)[field] || {})}; if (m[k]) delete m[k]; else m[k] = Date.now(); setRel(s.id, {[field]: m}); return true; }
 function act(a, t) {
+  if (a.startsWith('hm-mg')) { M.act(a, t); return; }
   const id = t.dataset.id, W = A();
   switch (a) {
     case 'hm-today': todaySheet(); break;
@@ -461,9 +490,11 @@ function act(a, t) {
     case 'hm-del': drop(id, 'Deleted'); break;
     case 'hm-record': recordSheet(); break;
     case 'hm-rec': toggleRec(); break;
-    case 'hm-play': { const s = items.get(id); if (!s || !s.clip) break; t.innerHTML = `<iframe src="https://drive.google.com/file/d/${e(s.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`; t.removeAttribute('data-act'); break; }
+    case 'hm-play': { const s = song(id); if (!s || !s.clip) break; t.innerHTML = `<iframe src="https://drive.google.com/file/d/${e(s.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`; t.removeAttribute('data-act'); break; }
     case 'hm-pick': pickSheet(); break;
     case 'hm-picked': W.closeSheet(); setCfg({next: id}); go('release'); W.flash('That\'s your next drop'); break;
+    case 'hm-clipsong': A().openSheet(`${sheetHead('Which song is this?')}${songRows('hm-clippick')}`); break;
+    case 'hm-clippick': W.closeSheet(); if (window.CLIPS) window.CLIPS.song(id); break;
     case 'hm-date': dateSheet(); break;
     case 'hm-nodate': { const s = next(); W.closeSheet(); if (s) patch(s.id, {date: ''}); break; }
     case 'hm-guide': guideSheet(); break;
@@ -480,15 +511,17 @@ document.addEventListener('change', x => { const t = x.target;
   if (t.dataset && 'hmphoto' in t.dataset) addPhoto(t.files[0]); });
 
 /* ---------- plumbing ---------- */
-function tabs(el) { const T = [['room', 'ROOM', 'Today'], ['clips', 'CLIPS', 'Make one'], ['release', 'RELEASE', '25 places']];
+function tabs(el) { const T = [['room', 'ROOM', 'Today'], ['clips', 'CLIPS', 'Make one'], ['release', 'RELEASE', '25 places'], ['manager', 'MANAGER', M.label()]];
   el.innerHTML = T.map(([v, c, l]) => `<button data-go="hm:${v}" class="${view === v || (v === 'room' && view === 'ideas') ? 'on' : ''}"><span class="ch">${c}</span><span class="lbl">${l}</span></button>`).join(''); }
-function go(v) { if (v === 'songs' || v === 'people') v = 'room'; if (v === 'record') { view = 'room'; A().render(); recordSheet(); return; } if (v === 'release' && view !== 'release') site = null; if (v === 'release' && view === 'release') site = null; if (v !== view && window.CLIPS) window.CLIPS.leave(); view = v; A().render(); window.scrollTo(0, 0); }
+function go(v) { if (v.startsWith('f.')) { M.show(v.slice(2)); v = 'manager'; } else if (v === 'manager') M.home(); if (v === 'songs' || v === 'people') v = 'room'; if (v === 'record') { view = 'room'; A().render(); recordSheet(); return; } if (v === 'release' && view !== 'release') site = null; if (v === 'release' && view === 'release') site = null; if (v !== view && window.CLIPS) window.CLIPS.leave(); view = v; A().render(); window.scrollTo(0, 0); }
 function render(m, tabsEl) {
   tabs(tabsEl); tabsEl.hidden = false;
   if (!A().loaded) { m.innerHTML = '<p class="empty">TUNING IN…</p>'; return; }
   if (view === 'clips' && window.CLIPS) { window.CLIPS.render(m); return; }
-  m.innerHTML = ({room: vRoom, ideas: vIdeas, release: vRelease}[view] || vRoom)(); fit();
+  if (view === 'manager' && M.busy() && m.querySelector('#mged')) return; // don't wipe a message being written
+  m.innerHTML = ({room: vRoom, ideas: vIdeas, release: vRelease, manager: M.render}[view] || vRoom)(); fit();
 }
 const summary = () => ({sub: `${plural(of('idea').length, 'idea')}${next() ? ` · next drop: ${next().title}` : ''}`});
-window.HOMEHUB = {lyrics: () => { const s = next(); return s ? kitVal(s, 'lyrics') : ''; }, seeded: () => !!H.seed, onSnap, render, go, act, menu, summary, data: () => ({home: H, items: [...items.values()]})};
+const M = window.MGR({A, e, H: () => H, setH, w, until, niceDate, plural, sec, sheetHead, kitVal, KIT, song, songRows, cfg, setCfg, disc, kitSheet, songSheet});
+window.HOMEHUB = {lyrics: id => { const s = song(id) || next(); return s ? kitVal(s, 'lyrics') : ''; }, title: id => (song(id) || {title: ''}).title, mapError: () => { mapErr = true; }, seeded: () => !!H.seed, onSnap, render, go, act, menu, summary, data: () => ({home: H, items: [...items.values()], finds: M.data()})};
 })();
