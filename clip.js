@@ -110,15 +110,18 @@ function words(t) {
 // Narrow lowercase, up to three words a row and three rows, each row pushed out to both edges. Every word is drawn whole
 // and already sits in its final spot, so nothing moves or splits when the next one lands.
 function brat(s, T, t) {
-  const V = split(s.toLowerCase()), sq = .77, bw = 760; let fs = 178; cx.font = `400 ${fs}px Arimo, Arial, sans-serif`;
-  const long = Math.max(...V.map(v => cx.measureText(v).width * sq)); if (long > bw) { fs = Math.floor(fs * bw / long); cx.font = `400 ${fs}px Arimo, Arial, sans-serif`; }
-  const m = V.map(v => cx.measureText(v).width * sq), sp = fs * .27 * sq, rows = []; let cur = null;
-  V.forEach((v, i) => { if (!cur || cur.k.length === 3 || cur.w + sp + m[i] > bw) rows.push(cur = {k: [], w: 0}); cur.w += (cur.k.length ? sp : 0) + m[i]; cur.k.push(i); });
+  const V = split(s.toLowerCase()), bw = 760, font = z => { cx.font = `400 ${z}px "WLC Narrow", "Arial Narrow", Arial, sans-serif`; }; let fs = 178; font(fs); cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
+  const ink = v => { const m = cx.measureText(v); return [m.actualBoundingBoxLeft, m.actualBoundingBoxLeft + m.actualBoundingBoxRight]; };
+  const long = Math.max(...V.map(v => ink(v)[1])); if (long > bw) { fs = Math.floor(fs * bw / long); font(fs); }
+  const m = V.map(ink), sp = fs * .25, rows = []; let cur = null;
+  V.forEach((v, i) => { if (!cur || cur.k.length === 3 || cur.w + sp + m[i][1] > bw) rows.push(cur = {k: [], w: 0}); cur.w += (cur.k.length ? sp : 0) + m[i][1]; cur.k.push(i); });
   let last = -1; T.forEach((x, i) => { if (x != null && x <= t) last = i; }); if (last < 0) return;
-  const pg = Math.floor(rows.findIndex(r => r.k.includes(last)) / 3), R = rows.slice(pg * 3, pg * 3 + 3), lh = fs * 1.27, x0 = (W - bw) / 2, y0 = {top: 360, mid: 1010 - (R.length - 1) * lh / 2, low: 1560 - (R.length - 1) * lh}[S.wordsAt];
-  cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'alphabetic'; cx.strokeStyle = '#fff'; cx.lineJoin = 'round'; cx.lineWidth = fs * .014;
-  R.forEach((r, j) => { const gap = r.k.length > 1 ? (bw - r.k.reduce((a, i) => a + m[i], 0)) / (r.k.length - 1) : 0; let x = x0;
-    for (const i of r.k) { if (T[i] != null && T[i] <= t) { cx.save(); cx.translate(x, y0 + j * lh); cx.scale(sq, 1); cx.fillText(V[i], 0, 0); cx.strokeText(V[i], 0, 0); cx.restore(); } x += m[i] + gap; } });
+  const pg = Math.floor(rows.findIndex(r => r.k.includes(last)) / 3), R = rows.slice(pg * 3, pg * 3 + 3), lh = fs * 1.166, x0 = (W - bw) / 2, y0 = {top: 360, mid: 1010 - (R.length - 1) * lh / 2, low: 1540 - (R.length - 1) * lh}[S.wordsAt];
+  // The letters are drawn off to the side and only their shadow lands on the video, which gives the slightly soft edge in every browser.
+  cx.save(); cx.fillStyle = cx.shadowColor = '#fff'; cx.shadowBlur = fs * .01; cx.shadowOffsetX = W * 2;
+  R.forEach((r, j) => { const gap = r.k.length > 1 ? (bw - r.k.reduce((a, i) => a + m[i][1], 0)) / (r.k.length - 1) : 0; let x = x0;
+    for (const i of r.k) { if (T[i] != null && T[i] <= t) cx.fillText(V[i], x + m[i][0] - W * 2, y0 + j * lh); x += m[i][1] + gap; } });
+  cx.restore();
 }
 function draw(t) {
   cx.fillStyle = '#17171b'; cx.fillRect(0, 0, W, H);
@@ -136,7 +139,7 @@ async function play(mode, from = 0) { // look | tap | make
   const m = missing(); if (m) { say(m); return; }
   const me = run = {mode, L: len(), from}, c = ctx(); say(''); buttons();
   try {
-    await c.resume(); await Promise.all([document.fonts.load('800 78px Figtree'), document.fonts.load('500 20px Figtree'), document.fonts.load('400 178px Arimo')]);
+    await c.resume(); await Promise.all([document.fonts.load('800 78px Figtree'), document.fonts.load('500 20px Figtree'), document.fonts.load('400 178px "WLC Narrow"')]);
     if (usesVid()) { vd.pause(); await seek(vidT(from)); draw(from); await vd.play(); await new Promise(r => vd.requestVideoFrameCallback ? vd.requestVideoFrameCallback(r) : setTimeout(r, 60)); }
     if (run !== me) return;
     const src = me.src = c.createBufferSource(), g = c.createGain(); src.buffer = S.song.buf; src.connect(g); g.connect(c.destination);
@@ -211,7 +214,7 @@ function build() {
   root.addEventListener('click', click); root.addEventListener('pointerdown', x => { if (tapping && x.target.closest('#cmtap')) { x.preventDefault(); tapLine(); } }); // on the press, not the release
   document.addEventListener('keydown', x => { if (tapping && (x.key === ' ' || x.key === 'Enter') && !x.repeat && !x.target.closest('[data-cm=stop]')) { x.preventDefault(); tapLine(); } }); root.addEventListener('input', input); root.addEventListener('change', x => { const k = x.target.dataset.cmfile; if (k) { const f = x.target.files[0]; if (f) load(k, f); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && run) stop(); });
-  Promise.all([document.fonts.load('800 78px Figtree'), document.fonts.load('400 178px Arimo')]).then(still, () => {}); ui();
+  Promise.all([document.fonts.load('800 78px Figtree'), document.fonts.load('400 178px "WLC Narrow"')]).then(still, () => {}); ui();
 }
 function ui() { lookUi(); trimUi(); trackUi(); wordUi(); buttons(); result(); seekStill(); }
 function lookUi() {
