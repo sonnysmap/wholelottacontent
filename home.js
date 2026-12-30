@@ -1,5 +1,5 @@
-// HOME — the room the app opens on. Songs, people, ideas, one thing for today, a short practice, and RELEASE.
-// Firestore: users/<uid>/cq_home/{config,today,log,seed,r-<song>}, cq_hq/<item> (type: song, person, idea), cq_memo/<idea> (audio).
+// HOME — the room the app opens on. Ideas, one thing for today, a short practice, and RELEASE.
+// Firestore: users/<uid>/cq_home/{config,today,log,seed,r-<song>}, cq_hq/<item> (type: song, idea; person is from an older version and only kept), cq_memo/<idea> (audio).
 // This repo is public: keep personal details out of this file. They belong in the user's own data.
 (() => {
 'use strict';
@@ -9,7 +9,6 @@ const DAY = 86400e3;
 
 /* ---------- what it starts with: songs and pictures already posted ---------- */
 const SEED = []; // the songs and ideas HOME started with are in your account now
-const NEEDS = {write: ['Lyrics', 'Finish the lyrics for'], record: ['Recording', 'Record'], mix: ['Mix', 'Get the mix done on'], master: ['Master', 'Get the master for'], cover: ['Cover', 'Make the cover for']};
 const STAT = {out: 'Out', fin: 'Finishing', idea: 'Idea'};
 const LABELS = ['#e9502f', '#e8b53a', '#4f9ad1', '#7fae57', '#c65a94', '#8f7bd8', '#d98a4b', '#53a79a'];
 
@@ -44,7 +43,7 @@ const PLACES = [
 const GUIDE = [
   [-28, 'Four weeks out', [['g-mix', 'Final mix and master, plus a clean version for radio'], ['g-splits', 'Write down who owns what and get a yes from everyone on the song'], ['g-cover', 'Square cover art'], ['g-upload', 'Upload to your distributor and pick the date']]],
   [-21, 'Three weeks out', [['g-pitch', 'Pitch Spotify and Amazon from the list'], ['g-kit', 'Fill in the song kit so the emails write themselves'], ['g-film', 'Film the clips for release week']]],
-  [-7, 'The week before', [['g-queue', 'Queue the clips in TikTok, IG and YouTube'], ['g-tell', 'Message the people on your shelf before anyone else hears it']]],
+  [-7, 'The week before', [['g-queue', 'Queue the clips in TikTok, IG and YouTube'], ['g-tell', 'Message your people before anyone else hears it']]],
   [0, 'The day it drops', [['g-post', 'Post, then answer every comment you can'], ['g-link', 'Put the song link in every bio'], ['g-register', 'Register the song with your PRO and The MLC']]],
   [7, 'The two weeks after', [['g-send', 'Work through the sites, radio and blogs'], ['g-thank', 'Thank everyone who shared it'], ['g-follow', 'Follow up once, where they allow it']]],
 ];
@@ -150,35 +149,28 @@ function onSnap(c, snap) {
   }
 }
 
-/* ---------- people: a plant droops the longer you leave someone ---------- */
-const people = () => of('person').map(p => { const d = Math.max(0, (Date.now() - (p.last || p.created)) / DAY); return {...p, days: Math.floor(d), droop: Math.min(1, p.owe ? .35 + d / 4 : d / 28)}; }).sort((a, b) => b.droop - a.droop);
-const dry = () => people().filter(p => p.droop >= .6);
-const ago = d => d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago';
-
 /* ---------- today's one thing ---------- */
 const until = date => Math.round((new Date(date + 'T12:00').getTime() - new Date(A().today() + 'T12:00').getTime()) / DAY);
 const isOut = s => s.status === 'out' || (s.date && until(s.date) <= 0);
 const rel = id => H['r-' + id] || {};
 function suggestions() {
   const out = [], n = next(), add = (k, t, go) => out.push({k, t, go});
-  if (n && n.date && !isOut(n)) { const d = until(n.date), sent = rel(n.id).sent || {};
-    if (!sent.spotify && d >= 7) add('spotify', `Pitch ${n.title} to Spotify`, 'hm:release');
-    else if (!sent.amazon) add('amazon', `Pitch ${n.title} to Amazon Music`, 'hm:release'); }
-  dry().filter(p => p.owe).slice(0, 2).forEach(p => add('p-' + p.id, `Hit back ${p.name}`, 'hm:people'));
-  [n, ...songs('fin')].filter((s, i, a) => s && !isOut(s) && a.indexOf(s) === i).forEach(s => { const x = (s.need || [])[0]; if (x) add('n-' + s.id + x, `${NEEDS[x][1]} ${s.title}`, 'hm:songs'); });
-  if (n && isOut(n)) { const sent = rel(n.id).sent || {}, p = PLACES.find(x => x.g !== 'before' && (x.g !== 'sites' || x.free) && !sent[x.id]); if (p) add('o-' + p.id, `Send ${n.title} to ${p.t}`, 'hm:release'); }
-  if (!n) add('pick', 'Pick your next drop', 'hm:release');
-  if (!songs('fin').length) add('fin', 'Choose one idea to finish', 'hm:songs');
-  dry().filter(p => !p.owe).slice(0, 2).forEach(p => add('p-' + p.id, `Check in with ${p.name}`, 'hm:people'));
-  songs('idea').slice(0, 5).forEach(s => add('v-' + s.id, `Write four more lines of ${s.title}`, 'hm:songs'));
-  if (!of('person').length) add('ppl', 'Add three people who showed you love', 'hm:people');
+  if (n) {
+    const sent = rel(n.id).sent || {}, done = rel(n.id).guide || {}, is = isOut(n), d = n.date ? until(n.date) : null;
+    if (!is && d == null) add('date', `Set a date for ${n.title}`, 'hm:release');
+    if (!is && d != null) { if (!sent.spotify && d >= 7) add('spotify', `Pitch ${n.title} to Spotify`, 'hm:release'); else if (!sent.amazon) add('amazon', `Pitch ${n.title} to Amazon Music`, 'hm:release'); }
+    GUIDE.filter(g => is ? g[0] >= 0 : g[0] < 0).flatMap(g => g[2]).filter(([k]) => !done[k] && k !== 'g-pitch').slice(0, 2).forEach(([k, x]) => add(k, `${n.title}: ${x[0].toLowerCase() + x.slice(1)}`, 'hm:release'));
+    if (is) { const p = PLACES.find(x => x.g !== 'before' && (x.g !== 'sites' || x.free) && !sent[x.id]); if (p) add('o-' + p.id, `Send ${n.title} to ${p.t}`, 'hm:release'); }
+  } else add('pick', 'Pick your next drop', 'hm:release');
   add('memo', 'Record one new idea', 'hm:record');
+  if (of('idea').some(i => i.kind === 'memo')) add('replay', 'Play back an old voice memo', 'hm:ideas');
+  add('photo', 'Peg up a photo that looks like your next song', 'hm:ideas');
   return out;
 }
 // Fixed for the day once it's shown a swap, a done, or your own words. A new day starts clean.
 const day = () => H.today && H.today.date === A().today() ? H.today : {date: A().today()};
 const setDay = f => { setH('today', {...day(), ...f}); A().render(); };
-function task() { const d = day(); if (d.text) return {t: d.text, go: d.go || '', done: !!d.done}; const s = suggestions(); return {...s[(d.skip || 0) % s.length], done: false}; }
+function task() { const d = day(); if (d.text) return {t: d.text, go: /^hm:(songs|people)$/.test(d.go) ? '' : d.go || '', done: !!d.done}; const s = suggestions(); return {...s[(d.skip || 0) % s.length], done: false}; }
 
 /* ---------- practice: the day picks the instrument, and each one moves on only when you do it, so a missed day costs nothing ---------- */
 const week = () => { const p = cfg().plan; return WEEK.map((x, i) => p && p[i] != null && (p[i] === '' || SKILL[p[i]]) ? p[i] : x); };
@@ -226,21 +218,17 @@ function roomArt() {
     else if (it) { const words = String(it.text || (it.kind === 'memo' ? 'voice memo' : '')).split(/\s+/), lines = ['']; words.forEach(v => { const l = lines[lines.length - 1]; if ((l + ' ' + v).trim().length > (W - 10) / 6.6 && l) lines.push(v); else lines[lines.length - 1] = (l + ' ' + v).trim(); });
       const cap = Math.floor((W - 10) / 6.6); inner = `<path d="M0 1L${W} -1L${W - 1} ${h}L1 ${h - 2}Z" fill="${paper[i]}"/>` + lines.slice(0, 3).map((l, k) => `<text x="6" y="${23 + k * 14}" class="hmnote">${e(l.length > cap ? l.slice(0, cap - 1) + '…' : k === 2 && lines.length > 3 ? l + '…' : l)}</text>`).join('') + (it.kind === 'memo' ? `<text x="${W - 14}" y="${h - 6}" class="hmnote">♪</text>` : ''); }
     o += `<g transform="translate(${x} ${y}) rotate(${r})"${it ? ' filter="url(#hsh)"' : ''}>${inner}${peg(8, '#c79a5f')}${peg(W - 13, '#b98a4e')}</g>`; });
-  // songs as 45s, bare nails where the next ones go
-  const rank = {out: 0, fin: 1, idea: 2}, S = songs().sort((a, b) => rank[a.status] - rank[b.status] || (b.created || 0) - (a.created || 0));
-  for (let i = 0; i < 20; i++) { const x = 34 + (i % 4) * 45 + J(1.6), y = 196 + Math.floor(i / 4) * 45 + J(1.6), s = S[i];
-    if (!s) { o += `<circle cx="${x + 1}" cy="${y + 2}" r="2" fill="#0006"/><circle cx="${x}" cy="${y}" r="1.7" fill="#d9d4c0"/>`; continue; }
-    const dim = s.status === 'idea';
-    o += `<g><circle cx="${x - 2}" cy="${y + 4}" r="19" fill="#0005"/><circle cx="${x}" cy="${y}" r="19" fill="${dim ? '#26241f' : '#0b0b0c'}"/>${[16.5, 14, 11.5].map(r => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#3a3a3c" stroke-width=".6"/>`).join('')}<path d="M${x} ${y}L${x - 14} ${y - 12}A19 19 0 0 1 ${x - 7} ${y - 17}Z" fill="#fff" opacity=".18"/><circle cx="${x}" cy="${y}" r="8" fill="${color(s)}"${dim ? ' opacity=".55"' : ''}/><circle cx="${x}" cy="${y}" r="2" fill="#4a483c"/></g>`;
-    if (s.status === 'out') o += `<circle cx="${x}" cy="${y}" r="22" fill="none" stroke="#ffd58d" stroke-width="2"/>`; }
-  // people as plants
+  // 45s on the wall, just for the look
+  for (let i = 0; i < 20; i++) { const x = 34 + (i % 4) * 45 + J(1.6), y = 196 + Math.floor(i / 4) * 45 + J(1.6);
+    o += `<g><circle cx="${x - 2}" cy="${y + 4}" r="19" fill="#0005"/><circle cx="${x}" cy="${y}" r="19" fill="#0b0b0c"/>${[16.5, 14, 11.5].map(r => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#3a3a3c" stroke-width=".6"/>`).join('')}<path d="M${x} ${y}L${x - 14} ${y - 12}A19 19 0 0 1 ${x - 7} ${y - 17}Z" fill="#fff" opacity=".18"/><circle cx="${x}" cy="${y}" r="8" fill="${LABELS[(i * 3 + Math.floor(i / 4)) % LABELS.length]}"/><circle cx="${x}" cy="${y}" r="2" fill="#4a483c"/></g>`; }
+  // plants on the shelf
   const pot = (x, c) => `<path d="M${x - 15} 296H${x + 15}L${x + 11} 326H${x - 11}Z" fill="${c}"/><rect x="${x - 16}" y="293" width="32" height="7" rx="1" fill="${c}"/><path d="M${x - 15} 300H${x + 15}" stroke="#0004"/>`;
   const leaf = (x, y, a, l, c) => `<path d="M0 0Q${l * .35} ${-l * .3} ${l} 0Q${l * .35} ${l * .3} 0 0" fill="${c}" transform="translate(${x} ${y}) rotate(${a})"/>`;
   const plant = (x, d) => { const [a, b] = d < .3 ? ['#5fae4d', '#38793a'] : d < .6 ? ['#8aa845', '#5b7a32'] : ['#a08a45', '#75642f']; let q = '';
     for (let i = 0; i < 11; i++) { const t = (i - 5) / 5, up = 1 - d, ex = x + t * (26 + d * 6) + J(2), ey = 292 - up * (50 - Math.abs(t) * 24) + d * Math.abs(t) * 46 - d * 8 + J(3);
       q += `<path d="M${x + t * 4} 294Q${x + t * 12} ${292 - 34 * up - 14 * d} ${ex} ${ey}" fill="none" stroke="${b}" stroke-width="1.7"/>` + leaf(ex, ey, (t < 0 ? 180 : 0) + (t < 0 ? -1 : 1) * (d * 75 - up * 35) + J(12), 17 + R() * 5, i % 2 ? a : b) + leaf((x + ex) / 2, (284 + ey) / 2 - 6 * up, t < 0 ? 200 - d * 70 : -20 + d * 70, 12, a); } return q; };
   o += '<g transform="translate(-10 -32)"><rect x="222" y="333" width="170" height="12" fill="#0004"/><rect x="226" y="326" width="170" height="11" fill="#d8d5c9"/><rect x="226" y="337" width="170" height="3" fill="#8d8a7d"/>';
-  const P = people(); [258, 311, 362].forEach((x, i) => { if (P[i]) o += plant(x, P[i].droop); o += pot(x, ['#dcd8cc', '#d58a86', '#33586b'][i]); });
+  [258, 311, 362].forEach((x, i) => { o += plant(x, [.05, .22, .12][i]); o += pot(x, ['#dcd8cc', '#d58a86', '#33586b'][i]); });
   o += '</g><rect y="560" width="390" height="200" fill="url(#hd)"/><rect y="556" width="390" height="7" fill="#c9c5b8"/>';
   // the guitar: today's one thing
   o += `<g transform="translate(322 612) rotate(9) scale(.86)" filter="url(#hsh)"><path d="M-9 -232H9V-92H-9Z" fill="#3b2114"/><path d="M-11 -266L11 -268L9 -230H-9Z" fill="#24130b"/>${[0, 1, 2].map(i => `<circle cx="-14" cy="${-258 + i * 11}" r="3" fill="#cfc7b2"/><circle cx="14" cy="${-259 + i * 11}" r="3" fill="#cfc7b2"/>`).join('')}${Array.from({length: 9}, (_, i) => `<path d="M-9 ${-222 + i * 14.5}H9" stroke="#b7a988"/>`).join('')}
@@ -254,7 +242,7 @@ function roomArt() {
 const color = s => LABELS[[...String(s.id)].reduce((n, c) => n + c.charCodeAt(0), 0) % LABELS.length];
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b || a + 's'}`;
 function vRoom() {
-  const n = next(), t = task(), l = lesson(), S = songs(), nOut = songs('out').length, nails = 20 - S.length, d = dry().length, P = of('person').length, I = of('idea').length;
+  const n = next(), t = task(), l = lesson(), I = of('idea').length;
   const left = n && n.date ? until(n.date) : null, scr = n && n.clip ? A().posterUrl(n.clip) : '';
   const big = !n ? 'NO SONG<br>PICKED' : isOut(n) ? 'OUT NOW' : left == null ? 'NO DATE' : left + (left === 1 ? ' DAY' : ' DAYS');
   const tag = (x, y, a, b, r) => `<span class="hmtag" style="${r ? 'right:' + x : 'left:' + x}px;top:${y}px">${a}${b ? ` <em>${b}</em>` : ''}</span>`;
@@ -263,10 +251,10 @@ function vRoom() {
   return `<div class="hmwrap"><div class="hmroom">${roomArt()}
   <div class="hmtv"><div class="tv tv-silver"><div class="bezel"><div class="scr${scr ? '' : ' green'}">${scr ? `<img alt="" src="${scr}" data-thumb="${n.clip}">` : ''}<i class="lines"></i><i class="glare"></i><div class="hmbig${scr ? ' on' : ''}">${n ? `<small>${e(n.title)}</small>` : ''}${big}</div></div></div><div class="side"><i class="knob"></i><i class="knob sm"></i><i class="grille"></i></div></div></div>
   <i class="hmscan"></i><span class="hmosd" style="left:14px">CAM 00 ROOM</span><span class="hmosd" style="right:14px" data-clock>${A().clock()}</span>
-  ${tag(18, 164, 'IDEAS', I ? I + ' on the line' : 'line\'s empty', 1)}${tag(26, 400, 'SONGS', nails > 0 ? `${nOut} out, ${plural(nails, 'nail')} left` : S.length + ' songs')}${tag(18, 316, 'PEOPLE', d ? `${d} need${d === 1 ? 's' : ''} water` : P ? 'all watered' : 'add someone', 1)}${tag(26, 606, 'NEXT DROP')}${tag(74, 735, 'RECORD', 'tap a pad')}
+  ${tag(18, 164, 'IDEAS', I ? I + ' on the line' : 'line\'s empty', 1)}${tag(26, 606, 'NEXT DROP')}${tag(74, 735, 'RECORD', 'tap a pad')}
   <div class="hmtoday${t.done ? ' did' : ''}"><span class="hmtag">TODAY${t.done ? ' <em>done ✓</em>' : ''}</span><p><span>${e(words)}</span></p></div>
   <span class="hmtag" style="left:124px;top:611px">PRACTICE <em>${l.done ? 'done ✓' : l.off ? 'day off' : l.skill.replace('+', ' + ').replace('production', 'beats')}</em></span>
-  ${hit(0, 34, 390, 156, 'data-go="hm:ideas"', 'Ideas, ' + I)}${hit(6, 192, 200, 236, 'data-go="hm:songs"', 'Songs, ' + S.length)}${hit(208, 194, 182, 150, 'data-go="hm:people"', 'People, ' + d + ' need water')}${hit(18, 434, 210, 142, 'data-go="hm:release"', 'Next drop')}${hit(232, 372, 158, 262, 'data-act="hm-today"', 'Today: ' + t.t)}${hit(112, 578, 122, 58, 'data-act="hm-practice"', 'Practice')}${hit(18, 578, 92, 54, 'data-go="hm:release"', 'Next drop')}${hit(8, 638, 300, 122, 'data-act="hm-record"', 'Record an idea')}
+  ${hit(0, 34, 390, 156, 'data-go="hm:ideas"', 'Ideas, ' + I)}${hit(18, 434, 210, 142, 'data-go="hm:release"', 'Next drop')}${hit(232, 372, 158, 262, 'data-act="hm-today"', 'Today: ' + t.t)}${hit(112, 578, 122, 58, 'data-act="hm-practice"', 'Practice')}${hit(18, 578, 92, 54, 'data-go="hm:release"', 'Next drop')}${hit(8, 638, 300, 122, 'data-act="hm-record"', 'Record an idea')}
   </div></div>`;
 }
 function fit() { const r = document.querySelector('.hmroom'); if (!r) return; const k = Math.min(r.parentNode.clientWidth / 390, 1.25); r.style.transform = `scale(${k})`; r.parentNode.style.height = 760 * k + 'px'; r.style.left = (r.parentNode.clientWidth - 390 * k) / 2 + 'px'; }
@@ -277,19 +265,7 @@ const head = (t, s = '') => `<h1>${t}</h1>${s ? `<p class="muted small">${s}</p>
 const sheetHead = t => `<div class="row"><h2 class="grow" style="margin:0">${t}</h2><button class="icon" data-act="close" aria-label="Close">✕</button></div>`;
 const sec = (a, b = '') => `<div class="hmsec"><h2>${a}</h2><span>${b}</span></div>`;
 const disc = s => `<i class="hm45${s.status === 'out' ? ' out' : ''}" style="--c:${color(s)}"></i>`;
-const songRow = s => `<button class="hmrow" data-act="hm-song" data-id="${s.id}">${disc(s)}<span class="grow"><b>${e(s.title)}</b><small>${e(s.status === 'out' ? (s.date ? 'Out ' + niceDate(s.date) : 'Out now') : s.status === 'fin' ? ((s.need || []).length ? 'Needs: ' + s.need.map(k => NEEDS[k][0].toLowerCase()).join(', ') : 'Ready to go out') : s.note || 'Not finished yet')}</small></span>${cfg().next === s.id ? '<em class="when">next drop</em>' : ''}</button>`;
 const niceDate = d => new Date(d + 'T12:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
-function vSongs() {
-  const g = (st, t, none) => { const l = songs(st); return sec(t, l.length || '') + (l.map(songRow).join('') || `<p class="muted small">${none}</p>`); };
-  return `${head('Songs')}<button class="btn hot" data-act="hm-song">+ Add a song</button>
-  ${g('fin', 'Finishing', 'Nothing here yet. Open an idea below and move it to Finishing.')}${g('idea', 'Ideas', 'No loose ideas.')}${g('out', 'Out', 'Nothing out yet.')}`;
-}
-function vPeople() {
-  const P = people();
-  return `${head('People', 'Producers, singers, curators, friends, anyone who showed you love. Leave someone too long and their plant droops.')}<button class="btn hot" data-act="hm-person">+ Add someone</button><div style="margin-top:14px">
-  ${P.map(p => `<div class="hmrow"><button class="hmmain" data-act="hm-person" data-id="${p.id}"><i class="hmleaf" style="--d:${p.droop}"></i><span class="grow"><b>${e(p.name)}</b><small>${e(p.owe ? 'Waiting on you, ' + ago(p.days) : 'Last talked ' + ago(p.days))}${p.note ? ' · ' + e(p.note) : ''}</small></span></button><button class="btn sm" data-act="hm-water" data-id="${p.id}">Water</button></div>`).join('') || '<p class="empty">The pots are empty</p>'}</div>
-  ${P.length ? '<p class="muted small">Water means you hit them up today.</p>' : ''}`;
-}
 function vIdeas() {
   const L = of('idea');
   return `${head('Ideas')}<div class="row"><button class="btn hot" data-act="hm-record">● Record</button><button class="btn" data-act="hm-idea">Write</button><label class="btn hmfile">Photo<input type="file" accept="image/*" data-hmphoto></label></div>
@@ -312,7 +288,7 @@ function vRelease() {
     ${site === 'blogs' ? sec('Messages to copy') + '<div class="row"><button class="btn sm" data-act="hm-mail" data-id="blog">Blog</button><button class="btn sm" data-act="hm-mail" data-id="curator">Playlist curator</button><button class="btn sm" data-act="hm-mail" data-id="follow">Follow-up</button></div>' : site === 'radio' ? '<div class="row" style="margin-top:14px"><button class="btn sm" data-act="hm-mail" data-id="follow">Follow-up message</button></div>' : ''}`; }
   const before = sec('Before it comes out', cnt(by('before'))) + by('before').map(p => placeRow(p, s)).join(''), after = sec('Once it\'s out', cnt(by('after'))) + by('after').map(p => placeRow(p, s)).join('');
   const tot = PLACES.filter(p => sent[p.id]).length, g = s ? rel(s.id).guide || {} : {}, all = GUIDE.flatMap(x => x[2]), kit = KIT.filter(k => kitVal(s, k[0])).length;
-  const top = s ? `<h1>${e(s.title)}</h1><p class="muted small">${isOut(s) ? 'Out' + (s.date ? ' since ' + niceDate(s.date) : ' now') : s.date ? `Comes out ${niceDate(s.date)}, ${plural(until(s.date), 'day')} away` : 'No date yet'} · sent to ${tot} of 25</p><div class="hmtwo"><button class="btn" data-act="hm-pick">Change song</button><button class="btn${s.date ? '' : ' hot'}" data-act="hm-date">${s.date ? 'Change date' : 'Set the date'}</button></div>`
+  const top = s ? `<h1>${e(s.title)}</h1><p class="muted small">${isOut(s) ? 'Out' + (s.date ? ' since ' + niceDate(s.date) : ' now') : s.date ? `Comes out ${niceDate(s.date)}, ${plural(until(s.date), 'day')} away` : 'No date yet'} · sent to ${tot} of 25</p><div class="hmtwo"><button class="btn" data-act="hm-pick">Change song</button><button class="btn${s.date ? '' : ' hot'}" data-act="hm-date">${s.date ? 'Change date' : 'Set the date'}</button></div><button class="link small" style="margin-top:12px" data-act="hm-song" data-id="${s.id}">Edit ${e(s.title)}</button>`
     : `${head('25 places to send your next song', 'Pick a song to keep track of what you\'ve sent. The links all work now.')}<button class="btn hot wide" data-act="hm-pick">Pick a song</button>`;
   return `${top}
   <button class="hmrow" data-act="hm-guide" style="margin-top:16px"><span class="grow"><b>Lil release guide</b><small>What to do, week by week</small></span><em class="hmnum">${Object.keys(g).filter(k => g[k]).length}/${all.length}</em></button>
@@ -374,32 +350,17 @@ function dateSheet() {
   A().openSheet(`${sheetHead('When does it come out?')}<form id="hmdt"><input type="date" name="d" required value="${e(s.date || '')}"><p class="small muted" style="margin-top:8px">Four weeks ahead leaves room for everything in the guide. Spotify needs at least 7 days.</p><button class="btn hot wide">Set the date</button></form>${s.date ? '<button class="btn sm plain" style="margin-top:10px" data-act="hm-nodate">Take the date off</button>' : ''}`, el => el.querySelector('form').addEventListener('submit', x => { x.preventDefault(); const d = x.target.elements.d.value; A().closeSheet(); patch(s.id, {date: d}); A().flash('Date set'); }));
 }
 
-/* ---------- songs, people, ideas: add and edit ---------- */
+/* ---------- songs for RELEASE, and ideas: add and edit ---------- */
 function songSheet(id) {
-  const s = items.get(id) || {title: '', status: 'idea', need: Object.keys(NEEDS), note: '', clip: '', date: ''}, need = new Set(s.need || []);
+  const s = items.get(id) || {title: '', clip: ''};
   A().openSheet(`${sheetHead(id ? 'Song' : 'New song')}${id && s.clip ? `<div class="pv"><div class="scr" data-act="hm-play" data-id="${id}" role="button" aria-label="Play video"><img alt="" src="${A().posterUrl(s.clip)}" data-thumb="${s.clip}"><span class="osd br">▶ PLAY</span><i class="lines"></i><i class="glare"></i></div></div>` : ''}
   <form id="hms"><label class="f">Title</label><input type="text" name="title" required maxlength="80" value="${e(s.title)}" placeholder="Working title is fine">
-  <label class="f">Where it's at</label><div class="chips">${Object.entries(STAT).map(([k, l]) => `<label class="chip hmc"><input type="radio" name="status" value="${k}" ${s.status === k ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
-  <label class="f">Still needs</label><div class="chips">${Object.entries(NEEDS).map(([k, l]) => `<label class="chip hmc"><input type="checkbox" name="need" value="${k}" ${need.has(k) ? 'checked' : ''}><span>${l[0]}</span></label>`).join('')}</div>
-  <label class="f">Notes</label><textarea name="note" placeholder="Lyrics, chords, what's bugging you about it">${e(s.note)}</textarea>
-  <label class="f">Drive video link</label><input type="text" name="clip" autocomplete="off" value="${s.clip ? e(A().viewUrl(s.clip)) : ''}" placeholder="Optional">
-  <button class="btn hot wide" style="margin-top:14px">${id ? 'Save' : 'Hang it on the wall'}</button></form>
-  ${id ? `<div class="row" style="margin-top:10px;justify-content:space-between"><button class="btn sm" data-act="hm-picked" data-id="${id}">Make it the next drop</button><button class="btn sm plain" style="color:var(--bad)" data-act="hm-del" data-id="${id}">Delete</button></div>` : ''}`, el => el.querySelector('#hms').addEventListener('submit', x => {
-    x.preventDefault(); const V = x.target.elements, D = {title: V.title.value.trim(), status: x.target.querySelector('[name=status]:checked').value, need: [...x.target.querySelectorAll('[name=need]:checked')].map(b => b.value), note: V.note.value.trim(), clip: A().driveId(V.clip.value)};
-    if (!D.title) return; if (D.status === 'out') D.need = [];
-    A().closeSheet(); save(id ? {...items.get(id), ...D} : {id: A().uid(), type: 'song', created: Date.now(), ...D}); A().flash('Saved'); }));
-}
-function personSheet(id) {
-  const p = items.get(id) || {name: '', note: '', link: '', owe: false};
-  A().openSheet(`${sheetHead(id ? 'Person' : 'New plant')}<form id="hmp"><label class="f">Name</label><input type="text" name="nm" required maxlength="60" value="${e(p.name)}">
-  <label class="f">Who they are</label><input type="text" name="note" maxlength="140" value="${e(p.note)}" placeholder="Producer, asked for a beat">
-  <label class="f">Link to reach them</label><input type="text" name="link" value="${e(p.link)}" placeholder="https://instagram.com/…" autocomplete="off">
-  <label class="hmcheck"><input type="checkbox" name="owe" ${p.owe ? 'checked' : ''}> They're waiting on me</label>
-  <button class="btn hot wide" style="margin-top:12px">Save</button></form>${id ? `<div class="row" style="margin-top:10px;justify-content:space-between"><span class="row"><button class="btn sm" data-act="hm-water" data-id="${id}">Water</button>${/^https:\/\//i.test(p.link) ? `<a class="btn sm" href="${e(p.link)}" target="_blank" rel="noopener">Open ↗</a>` : ''}</span><button class="btn sm plain" style="color:var(--bad)" data-act="hm-del" data-id="${id}">Delete</button></div>` : ''}`, el => el.querySelector('#hmp').addEventListener('submit', x => {
-    x.preventDefault(); const V = x.target.elements, old = items.get(id), D = {name: V.nm.value.trim(), note: V.note.value.trim(), link: V.link.value.trim(), owe: V.owe.checked}; if (!D.name) return;
-    if (D.link && !/^[a-z]+:/i.test(D.link)) D.link = 'https://' + D.link;
-    if (D.owe && !(old && old.owe)) D.last = Date.now();
-    A().closeSheet(); save(old ? {...old, ...D} : {id: A().uid(), type: 'person', created: Date.now(), last: Date.now(), ...D}); A().flash('Saved'); }));
+  <label class="f">Drive video link, for the TV</label><input type="text" name="clip" autocomplete="off" value="${s.clip ? e(A().viewUrl(s.clip)) : ''}" placeholder="Optional">
+  <button class="btn hot wide" style="margin-top:14px">${id ? 'Save' : 'Make it the next drop'}</button></form>
+  ${id ? `<button class="btn sm plain" style="margin-top:10px;color:var(--bad)" data-act="hm-del" data-id="${id}">Delete</button>` : ''}`, el => el.querySelector('#hms').addEventListener('submit', x => {
+    x.preventDefault(); const V = x.target.elements, D = {title: V.title.value.trim(), clip: A().driveId(V.clip.value)}; if (!D.title) return;
+    A().closeSheet(); const it = save(id ? {...items.get(id), ...D} : {id: A().uid(), type: 'song', status: 'fin', need: [], note: '', date: '', created: Date.now(), ...D});
+    if (!id) { setCfg({next: it.id}); go('release'); } A().flash('Saved'); }));
 }
 let memoWatch = false;
 function watchMemos() { if (memoWatch) return; memoWatch = true; A().store.watch('cq_memo', snap => { snap.docs.forEach(d => memos.set(d.id, d.data())); document.querySelectorAll('[data-memo]').forEach(playMemo); }, () => { memoWatch = false; }); }
@@ -408,7 +369,7 @@ function ideaSheet(id) {
   const i = items.get(id) || {kind: 'note', text: ''}, src = img(i);
   A().openSheet(`${sheetHead(id ? ({memo: 'Voice memo', photo: 'Photo'}[i.kind] || 'Idea') : 'New idea')}${src ? `<img class="hmphoto" alt="" src="${e(src)}">` : ''}${i.kind === 'memo' ? `<div class="hmaudio" data-memo="${id}"><p class="small muted">Loading the recording…</p></div>` : ''}
   <form id="hmi"><label class="f">${i.kind === 'note' ? 'What is it?' : 'Name it'}</label><textarea name="text" maxlength="2000" ${i.kind === 'note' ? 'required' : 'style="min-height:60px"'}>${e(i.text)}</textarea><button class="btn hot wide" style="margin-top:12px">${id ? 'Save' : 'Peg it up'}</button></form>
-  ${id ? `<div class="row" style="margin-top:10px;justify-content:space-between"><button class="btn sm" data-act="hm-tosong" data-id="${id}">Start a song from it</button><button class="btn sm plain" style="color:var(--bad)" data-act="hm-del" data-id="${id}">Delete</button></div>` : ''}`, el => {
+  ${id ? `<button class="btn sm plain" style="margin-top:10px;color:var(--bad)" data-act="hm-del" data-id="${id}">Delete</button>` : ''}`, el => {
     if (i.kind === 'memo') { watchMemos(); el.querySelectorAll('[data-memo]').forEach(playMemo); }
     el.querySelector('#hmi').addEventListener('submit', x => { x.preventDefault(); const text = x.target.elements.text.value.trim(); if (!text && i.kind === 'note') return; A().closeSheet(); save(id ? {...items.get(id), text} : {id: A().uid(), type: 'idea', kind: 'note', text, created: Date.now()}); A().flash('Saved'); });
   });
@@ -496,11 +457,8 @@ function act(a, t) {
     case 'hm-pdone': finish(!!(timer() || {}).tiny); break;
     case 'hm-menu': menu(); break;
     case 'hm-song': songSheet(id); break;
-    case 'hm-person': personSheet(id); break;
     case 'hm-idea': ideaSheet(id); break;
-    case 'hm-water': { const p = items.get(id); if (!p) break; W.closeSheet(); patch(id, {last: Date.now(), owe: false}); W.flash(`Watered ${p.name}`, () => save(p)); break; }
     case 'hm-del': drop(id, 'Deleted'); break;
-    case 'hm-tosong': { const i = items.get(id); if (!i) break; const s = save({id: W.uid(), type: 'song', title: (i.text || 'Untitled').split('\n')[0].slice(0, 60), status: 'idea', need: Object.keys(NEEDS), note: i.text && i.text.length > 60 ? i.text : '', clip: i.clip || '', created: Date.now()}); songSheet(s.id); W.flash('It\'s on the wall'); break; }
     case 'hm-record': recordSheet(); break;
     case 'hm-rec': toggleRec(); break;
     case 'hm-play': { const s = items.get(id); if (!s || !s.clip) break; t.innerHTML = `<iframe src="https://drive.google.com/file/d/${e(s.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`; t.removeAttribute('data-act'); break; }
@@ -522,14 +480,14 @@ document.addEventListener('change', x => { const t = x.target;
   if (t.dataset && 'hmphoto' in t.dataset) addPhoto(t.files[0]); });
 
 /* ---------- plumbing ---------- */
-function tabs(el) { const T = [['room', 'ROOM', 'Today'], ['songs', 'SONGS', 'On the wall'], ['people', 'PEOPLE', dry().length ? dry().length + ' dry' : people().length ? 'Watered' : 'Add someone'], ['release', 'RELEASE', '25 places']];
+function tabs(el) { const T = [['room', 'ROOM', 'Today'], ['release', 'RELEASE', '25 places']];
   el.innerHTML = T.map(([v, c, l]) => `<button data-go="hm:${v}" class="${view === v || (v === 'room' && view === 'ideas') ? 'on' : ''}"><span class="ch">${c}</span><span class="lbl">${l}</span></button>`).join(''); }
-function go(v) { if (v === 'record') { view = 'room'; A().render(); recordSheet(); return; } if (v === 'release' && view !== 'release') site = null; if (v === 'release' && view === 'release') site = null; view = v; A().render(); window.scrollTo(0, 0); }
+function go(v) { if (v === 'songs' || v === 'people') v = 'room'; if (v === 'record') { view = 'room'; A().render(); recordSheet(); return; } if (v === 'release' && view !== 'release') site = null; if (v === 'release' && view === 'release') site = null; view = v; A().render(); window.scrollTo(0, 0); }
 function render(m, tabsEl) {
   tabs(tabsEl); tabsEl.hidden = false;
   if (!A().loaded) { m.innerHTML = '<p class="empty">TUNING IN…</p>'; return; }
-  m.innerHTML = ({room: vRoom, songs: vSongs, people: vPeople, ideas: vIdeas, release: vRelease}[view] || vRoom)(); fit();
+  m.innerHTML = ({room: vRoom, ideas: vIdeas, release: vRelease}[view] || vRoom)(); fit();
 }
-const summary = () => ({sub: `${songs().length} songs · ${of('idea').length} ideas${dry().length ? ` · ${dry().length} to hit back` : ''}`});
+const summary = () => ({sub: `${plural(of('idea').length, 'idea')}${next() ? ` · next drop: ${next().title}` : ''}`});
 window.HOMEHUB = {seeded: () => !!H.seed, onSnap, render, go, act, menu, summary, data: () => ({home: H, items: [...items.values()]})};
 })();

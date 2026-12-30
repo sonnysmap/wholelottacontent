@@ -28,4 +28,4 @@ The third space behind the logo (`yt.js`). It keeps a queue of Shorts with a tit
 
 ## HOME
 
-The room the app opens on (`home.js`). Every object is a button: the clothesline (ideas), the 45s (songs), the plants (people), the TV (next drop), the guitar (today's one thing), the speaker (practice) and the pads (record). The RELEASE tab holds the pitching links, draft emails and release guide; it never sends anything itself. Data lives under `users/<uid>/cq_home`, `cq_hq` and `cq_memo` (voice memos).
+The room the app opens on (`home.js`). The clothesline (ideas), the TV (next drop), the guitar (today's one thing), the speaker (practice) and the pads (record) are buttons; the 45s and plants are just there for the look. The RELEASE tab holds the pitching links, draft emails and release guide; it never sends anything itself. Data lives under `users/<uid>/cq_home`, `cq_hq` and `cq_memo` (voice memos).
