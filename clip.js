@@ -8,7 +8,7 @@ const LOOKS = [['words', 'Video + words'], ['over', 'All tracks'], ['full', 'Ful
 const SAY = {words: 'Your video with your song and the words on it.', over: 'Your whole Ableton arrangement over your video.', full: 'Up to four tracks, edge to edge over your video.', float: 'Up to three tracks floating over your video.', only: 'Just your Ableton. No video needed.'};
 // Ableton's own color bank, in its order. Track colors only ever come from here.
 const BANK = 'ff94a6 ffa529 cc9927 f7f47c bffb00 1aff2f 25ffa8 5cffe8 8bc5ff 5480e4 92a7ff d86ce4 e553a0 ffffff ff3636 f66c03 99724b fff034 87ff67 3dc300 00bfaf 19e9ff 10a4ee 007dc0 886ce4 b677c6 ff39d4 d0d0d0 e2675a ffa374 d3ad71 edffae d2e498 bad074 9bc48d d4fde1 cdf1f8 b9c1e3 cdbbe4 ae98e5 e5dce1 a9a9a9 c6928b b78256 99836a bfba69 a6be00 7db04d 88c2ba 9bb3c4 85a5c2 8393cc a595b5 bf9fbe bc7196 7b7b7b af3333 a95131 724f41 dbc300 85961f 539f31 0a9c8e 236384 1a2f96 2f52a2 624bad a34bad cc2e6e 3c3c3c'.split(' ').map(x => '#' + x);
-const S = {look: 'words', len: 15, song: null, songAt: 0, vid: null, vidAt: 0, als: null, bar1: 1, big: null, few: null, mix: null, at: 'mid', words: '', times: [], wordsAt: 'low', wordsLook: 'white', out: null};
+const S = {look: 'words', len: 15, song: null, songAt: 0, vid: null, vidAt: 0, als: null, bar1: 1, big: null, few: null, mix: null, at: 'mid', words: '', times: [], wt: [], wordsAt: 'low', wordsLook: 'white', tapBy: 'word', out: null};
 let root, cv, cx, vd, ac, run = null, tapping = null, note = '', idle = 0;
 const $ = q => root.querySelector(q);
 const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
@@ -89,15 +89,36 @@ function tracks(t) {
   else if (S.look === 'full') L.forEach((k, i) => { if (b >= b0 + i * 2) lanes([k], 0, y + i * 152, W, 150, ...page(t, 2, 0), 20); });
   else [[50, 0, 690, 150], [330, 180, 690, 170], [90, 380, 560, 140]].forEach(([x, dy, w, h], i) => { if (L[i] && b >= b0 + i * 2) lanes([L[i]], x, y + dy, w, h, ...page(t, 2, 0), 20); });
 }
-function wordAt(t) { const L = lines(), T = timesNow(); let k = -1; for (let i = 0; i < L.length; i++) if (T[i] != null && T[i] <= t) k = i; return k < 0 ? '' : L[k]; }
-const timesNow = () => { const n = lines().length; return S.times.length ? S.times : lines().map((_, i) => i * len() / n); };
+const split = l => l.split(/\s+/).filter(Boolean);
+// When each line starts: where it was tapped, or spread evenly until then.
+const timesNow = () => { const L = lines(); return S.times.length ? S.times : L.map((_, i) => i * len() / L.length); };
+function lineAt(t) { const T = timesNow(), L = lines(); let k = -1; for (let i = 0; i < L.length; i++) if (T[i] != null && T[i] <= t && (k < 0 || T[i] >= T[k])) k = i; return k; }
+// When each word of a line starts: where it was tapped, or paced by its length up to the next line.
+function wordTimes(i) {
+  const W1 = split(lines()[i]), w1 = S.wt[i]; if (w1 && w1.length === W1.length) return w1;
+  const T = timesNow(), a = T[i], z = T.filter(x => x != null && x > a + .01).reduce((m, x) => Math.min(m, x), len()), n = W1.map(x => 1 + Math.min(x.length, 9) / 4), tot = n.reduce((p, q) => p + q, 0), d = Math.min((z - a) * .85, tot * .2); let u = 0;
+  return n.map(x => { const at = a + u / tot * d; u += x; return at; });
+}
 function words(t) {
-  const s = wordAt(t); if (!s) return; let fs = 78, R;
+  const k = lineAt(t), s = k < 0 ? '' : lines()[k]; if (!s) return; if (S.wordsLook === 'brat') { brat(s, wordTimes(k), t); return; } let fs = 78, R;
   for (; ; fs -= 6) { cx.font = `800 ${fs}px Figtree, sans-serif`; R = ['']; for (const v of s.split(/\s+/)) { const l = R[R.length - 1]; if (l && cx.measureText(l + ' ' + v).width > 880) R.push(v); else R[R.length - 1] = (l + ' ' + v).trim(); } if (fs <= 42 || (R.length <= 3 && R.every(l => cx.measureText(l).width <= 940))) break; }
   const lh = fs * 1.28, c = {top: 330, mid: 960, low: 1470}[S.wordsAt], y = c - (R.length - 1) * lh / 2; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   R.forEach((l, i) => { const w = cx.measureText(l).width, yy = y + i * lh;
     if (S.wordsLook === 'paper') { cx.fillStyle = '#efe9da'; cx.fillRect(W / 2 - w / 2 - 22, yy - lh / 2, w + 44, lh + 1); cx.fillStyle = '#111'; cx.fillText(l, W / 2, yy + fs * .03); }
     else { cx.lineJoin = 'round'; cx.strokeStyle = '#000'; cx.lineWidth = fs * .14; cx.strokeText(l, W / 2, yy); cx.fillStyle = '#fff'; cx.fillText(l, W / 2, yy); } });
+}
+// Narrow lowercase, up to three words a row and three rows, each row pushed out to both edges. Every word is drawn whole
+// and already sits in its final spot, so nothing moves or splits when the next one lands.
+function brat(s, T, t) {
+  const V = split(s.toLowerCase()), sq = .77, bw = 760; let fs = 178; cx.font = `400 ${fs}px Arimo, Arial, sans-serif`;
+  const long = Math.max(...V.map(v => cx.measureText(v).width * sq)); if (long > bw) { fs = Math.floor(fs * bw / long); cx.font = `400 ${fs}px Arimo, Arial, sans-serif`; }
+  const m = V.map(v => cx.measureText(v).width * sq), sp = fs * .27 * sq, rows = []; let cur = null;
+  V.forEach((v, i) => { if (!cur || cur.k.length === 3 || cur.w + sp + m[i] > bw) rows.push(cur = {k: [], w: 0}); cur.w += (cur.k.length ? sp : 0) + m[i]; cur.k.push(i); });
+  let last = -1; T.forEach((x, i) => { if (x != null && x <= t) last = i; }); if (last < 0) return;
+  const pg = Math.floor(rows.findIndex(r => r.k.includes(last)) / 3), R = rows.slice(pg * 3, pg * 3 + 3), lh = fs * 1.27, x0 = (W - bw) / 2, y0 = {top: 360, mid: 1010 - (R.length - 1) * lh / 2, low: 1560 - (R.length - 1) * lh}[S.wordsAt];
+  cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'alphabetic'; cx.strokeStyle = '#fff'; cx.lineJoin = 'round'; cx.lineWidth = fs * .014;
+  R.forEach((r, j) => { const gap = r.k.length > 1 ? (bw - r.k.reduce((a, i) => a + m[i], 0)) / (r.k.length - 1) : 0; let x = x0;
+    for (const i of r.k) { if (T[i] != null && T[i] <= t) { cx.save(); cx.translate(x, y0 + j * lh); cx.scale(sq, 1); cx.fillText(V[i], 0, 0); cx.strokeText(V[i], 0, 0); cx.restore(); } x += m[i] + gap; } });
 }
 function draw(t) {
   cx.fillStyle = '#17171b'; cx.fillRect(0, 0, W, H);
@@ -110,13 +131,13 @@ function seekStill() { clearTimeout(idle); idle = setTimeout(() => { if (run) re
 /* ---------- playing, and making the file ---------- */
 const ctx = () => { if (!ac) { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (x) {} ac = new (window.AudioContext || window.webkitAudioContext)(); } return ac; };
 const missing = () => !S.song ? 'Add your song first.' : usesVid() && !S.vid ? 'Add your video first.' : usesAls() && !S.als ? 'Add the Ableton file first.' : '';
-async function play(mode) { // look | tap | make
+async function play(mode, from = 0) { // look | tap | make
   if (run) { stop(); return; }
   const m = missing(); if (m) { say(m); return; }
-  const me = run = {mode, L: len()}, c = ctx(); say(''); buttons();
+  const me = run = {mode, L: len(), from}, c = ctx(); say(''); buttons();
   try {
-    await c.resume(); await Promise.all([document.fonts.load('800 78px Figtree'), document.fonts.load('500 20px Figtree')]);
-    if (usesVid()) { vd.pause(); await seek(S.vidAt); draw(0); await vd.play(); await new Promise(r => vd.requestVideoFrameCallback ? vd.requestVideoFrameCallback(r) : setTimeout(r, 60)); }
+    await c.resume(); await Promise.all([document.fonts.load('800 78px Figtree'), document.fonts.load('500 20px Figtree'), document.fonts.load('400 178px Arimo')]);
+    if (usesVid()) { vd.pause(); await seek(vidT(from)); draw(from); await vd.play(); await new Promise(r => vd.requestVideoFrameCallback ? vd.requestVideoFrameCallback(r) : setTimeout(r, 60)); }
     if (run !== me) return;
     const src = me.src = c.createBufferSource(), g = c.createGain(); src.buffer = S.song.buf; src.connect(g); g.connect(c.destination);
     if (mode === 'make') {
@@ -128,14 +149,15 @@ async function play(mode) { // look | tap | make
       mr.onstop = () => { st.getTracks().forEach(k => k.stop()); if (me.done && !me.bad && parts.length) finish(new Blob(parts, {type: (mr.mimeType || type).split(';')[0]}), me); else say(me.bad ? 'This browser couldn\'t make the video. Try Chrome on your laptop.' : 'Stopped. Nothing was saved.'); };
       mr.start(1000); try { me.lock = await navigator.wakeLock.request('screen'); } catch (x) {}
     }
-    const t0 = me.t0 = c.currentTime + .06; g.gain.setValueAtTime(1, t0 + me.L - .35); g.gain.linearRampToValueAtTime(0, t0 + me.L); src.start(t0, S.songAt, me.L + .1);
+    const t0 = me.t0 = c.currentTime + .06 - from; g.gain.setValueAtTime(1, t0 + me.L - .35); g.gain.linearRampToValueAtTime(0, t0 + me.L); src.start(t0 + from, S.songAt + from, me.L - from + .1);
     me.frames = 0; let last = -1;
     const tick = () => { if (run !== me) return; if (!root.isConnected) { stop(); return; } const t = c.currentTime - t0; if (t >= me.L) { me.done = 1; stop(); return; }
       if (usesVid() && vd.ended) { vd.currentTime = S.vidAt; vd.play().catch(() => {}); }
-      const f = Math.floor(Math.max(t, 0) * FPS); if (f !== last) { last = f; me.frames++; draw(Math.max(t, 0)); progress(Math.max(t, 0) / me.L); }
+      const f = Math.floor(Math.max(t, 0) * FPS); if (f !== last) { last = f; me.frames++; draw(Math.max(t, from)); progress(Math.max(t, from) / me.L); }
       me.raf = requestAnimationFrame(tick); }; tick();
   } catch (err) { console.error(err); if (run === me) stop(); say('Couldn\'t play that. Try another file.'); }
 }
+const vidT = t => { const d = S.vid.dur - S.vidAt; return S.vidAt + (d > .2 ? t % d : 0); }; // it starts over if it's shorter than the clip
 function seek(t) { return new Promise(r => { if (Math.abs(vd.currentTime - t) < .01 && vd.readyState >= 2) return r(); const z = setTimeout(r, 2500); vd.addEventListener('seeked', () => { clearTimeout(z); r(); }, {once: true}); vd.currentTime = t; }); }
 function stop() {
   const me = run; if (!me) return; run = null; cancelAnimationFrame(me.raf); try { me.src && me.src.stop(); } catch (x) {} vd.pause(); if (me.lock) me.lock.release().catch(() => {});
@@ -152,10 +174,25 @@ async function saveOut() {
 }
 
 /* ---------- tapping the words in ---------- */
-function startTap() { const m = missing(); if (m) { say(m); return; } if (!lines().some(Boolean)) { say('Type the words first.'); return; } tapping = {i: 0, t: []}; play('tap'); tapLabel(); }
-function tapLine() { if (!tapping || !run || run.t0 == null) return; tapping.t.push(Math.max(0, ac.currentTime - run.t0 - .08)); S.times = tapping.t.slice(); tapping.i++; if (tapping.i >= lines().length) stop(); else tapLabel(); }
-function endTap() { const k = tapping; tapping = null; S.times = k && k.t.length ? k.t : []; if (k && k.t.length < lines().length && k.t.length) say(`You tapped ${k.t.length} of ${lines().length} lines. The rest won't show.`); wordUi(); }
-function tapLabel() { const b = $('#cmtap'); if (b && tapping) b.textContent = 'TAP: ' + (lines()[tapping.i] || '(nothing on screen)'); }
+// With brat you tap every word, or every line and the words pace themselves. An empty line gets a tap too: it clears the screen.
+const byWord = () => S.wordsLook === 'brat' && S.tapBy === 'word';
+function units(only) { const U = []; lines().forEach((l, i) => { if (only != null && i !== only) return; const k = split(l); if (byWord() && k.length) k.forEach((x, j) => U.push({i, j, x})); else U.push({i, j: null, x: l}); }); return U; }
+function startTap(only) {
+  const m = missing(); if (m) { say(m); return; } if (!lines().some(Boolean)) { say('Type the words first.'); return; }
+  const U = units(only); tapping = {n: 0, U, only}; if (only == null) { S.times = lines().map(() => null); S.wt = []; } else { S.times = timesNow().slice(); S.wt[only] = null; }
+  play('tap', only == null ? 0 : Math.max(0, (S.times[only] || 0) - 2)); tapLabel();
+}
+function tapLine() {
+  if (!tapping || !run || run.t0 == null || ac.currentTime < run.t0 + run.from) return; const t = Math.max(0, ac.currentTime - run.t0 - .08), u = tapping.U[tapping.n];
+  if (!u.j) S.times[u.i] = t; if (u.j != null) (S.wt[u.i] = u.j ? S.wt[u.i] : split(lines()[u.i]).map(() => null))[u.j] = t;
+  if (++tapping.n >= tapping.U.length) { tapping.ok = 1; if (tapping.only != null) stop(); else { const b = $('#cmtap'); if (b) b.textContent = 'That\'s all of them'; } } else tapLabel();
+}
+function endTap() {
+  const k = tapping; tapping = null; if (!k) return; if (!S.times.some(x => x != null)) { S.times = []; S.wt = []; }
+  else if (!k.ok) say(`You got ${k.n} of ${k.U.length} in. The rest won't show.`); wordUi();
+}
+function tapLabel() { const b = $('#cmtap'), u = tapping && tapping.U[tapping.n]; if (b && u) b.textContent = 'TAP: ' + (u.x || '(clear the screen)'); }
+function shift(d) { S.times = timesNow().map(x => x == null ? null : Math.max(0, x + d)); S.wt = S.wt.map(l => l && l.map(x => x == null ? null : Math.max(0, x + d))); }
 
 /* ---------- the page ---------- */
 const chips = (name, list, on) => `<div class="chips">${list.map(([k, l]) => `<button class="chip${on(k) ? ' on' : ''}" aria-pressed="${!!on(k)}" data-cm="${name}" data-v="${k}">${e(l)}</button>`).join('')}</div>`;
@@ -171,9 +208,10 @@ function build() {
   <div id="cmtrim"></div><div id="cmtracks"></div><div id="cmwords"></div>`;
   cv = $('#cmcv'); cx = cv.getContext('2d', {alpha: false}); vd = $('#cmvd'); vd.muted = true;
   ['seeked', 'loadeddata'].forEach(k => vd.addEventListener(k, still));
-  root.addEventListener('click', click); root.addEventListener('input', input); root.addEventListener('change', x => { const k = x.target.dataset.cmfile; if (k) { const f = x.target.files[0]; if (f) load(k, f); } });
+  root.addEventListener('click', click); root.addEventListener('pointerdown', x => { if (tapping && x.target.closest('#cmtap')) { x.preventDefault(); tapLine(); } }); // on the press, not the release
+  document.addEventListener('keydown', x => { if (tapping && (x.key === ' ' || x.key === 'Enter') && !x.repeat && !x.target.closest('[data-cm=stop]')) { x.preventDefault(); tapLine(); } }); root.addEventListener('input', input); root.addEventListener('change', x => { const k = x.target.dataset.cmfile; if (k) { const f = x.target.files[0]; if (f) load(k, f); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden && run) stop(); });
-  document.fonts.load('800 78px Figtree').then(still, () => {}); ui();
+  Promise.all([document.fonts.load('800 78px Figtree'), document.fonts.load('400 178px Arimo')]).then(still, () => {}); ui();
 }
 function ui() { lookUi(); trimUi(); trackUi(); wordUi(); buttons(); result(); seekStill(); }
 function lookUi() {
@@ -208,32 +246,38 @@ function wordUi() {
   const box = $('#cmwords'), kit = window.HOMEHUB && window.HOMEHUB.lyrics ? window.HOMEHUB.lyrics() : '';
   if (!box.innerHTML) box.innerHTML = `<div class="hmsec"><h2>Words</h2><span>optional</span></div><textarea id="cmw" rows="5" maxlength="3000" placeholder="One line at a time. An empty line shows nothing." aria-label="Words on the video"></textarea><div id="cmwx"></div>`;
   const ta = $('#cmw'); if (document.activeElement !== ta) ta.value = S.words;
-  $('#cmwx').innerHTML = `${kit && !S.words ? '<button class="btn sm" data-cm="kit">Use the lyrics from your song kit</button>' : ''}${S.words.trim() ? `<button class="btn wide" id="cmtap" data-cm="tap">${S.times.length ? 'Tap them in again' : 'Tap the words in'}</button><p class="small muted">${S.times.length ? 'Showing where you tapped.' : 'Spread out evenly for now. To time them, press this and tap when each line starts.'}</p>${chips('wordsAt', [['top', 'Top'], ['mid', 'Middle'], ['low', 'Bottom']], k => k === S.wordsAt)}${chips('wordsLook', [['white', 'White'], ['paper', 'On paper']], k => k === S.wordsLook)}` : ''}`;
+  const T = S.times, L = lines(), done = T.some(x => x != null);
+  $('#cmwx').innerHTML = `${kit && !S.words ? '<button class="btn sm" data-cm="kit">Use the lyrics from your song kit</button>' : ''}${S.words.trim() ? `${chips('wordsLook', [['white', 'White'], ['paper', 'On paper'], ['brat', 'Brat']], k => k === S.wordsLook)}${chips('wordsAt', [['top', 'Top'], ['mid', 'Middle'], ['low', 'Bottom']], k => k === S.wordsAt)}
+    ${S.wordsLook === 'brat' ? chips('tapBy', [['word', 'Tap every word'], ['line', 'Tap every line']], k => k === S.tapBy) : ''}<button class="btn wide" id="cmtap" data-cm="tap">${done ? 'Tap them in again' : 'Tap the words in'}</button>
+    <p class="small muted">${done ? 'Showing where you tapped.' : `Spread out evenly for now. To time them, press this and tap when each ${byWord() ? 'word' : 'line'} starts.`}</p>
+    ${done ? `<div class="cmshift"><button class="btn sm" data-cm="shift" data-d="-.05">◂ Sooner</button><button class="btn sm" data-cm="shift" data-d=".05">Later ▸</button></div>${L.map((l, i) => l ? `<div class="cmline"><span>${T[i] == null ? '--' : mmss(T[i])}</span><b>${e(l)}</b><button class="btn sm" data-cm="redo" data-v="${i}">Redo</button></div>` : '').join('')}` : ''}` : ''}`;
 }
 function result() {
   const o = S.out; $('#cmout').innerHTML = o ? `<div class="cmdone"><video src="${o.url}" controls playsinline></video><button class="btn hot wide" data-cm="save">Save it</button><p class="small muted">${o.mp4 ? 'It\'s on this device only until you save it.' : 'This browser made a kind of video TikTok and Instagram may not take. Use Safari or an up to date Chrome.'}${o.slow ? ` This device only kept up with ${o.fps} frames a second, so it may look choppy. Close other apps or try your laptop.` : ''}</p></div>` : '';
 }
 function click(x) {
   const b = x.target.closest('[data-cm]'); if (!b) return; const k = b.dataset.cm, v = b.dataset.v;
-  if (k === 'stop') { stop(); return; } if (tapping) { if (k === 'tap') tapLine(); return; } if (k === 'save') { saveOut(); return; }
+  if (k === 'stop') { stop(); return; } if (tapping) { if (!tapping.ok || k === 'tap') return; stop(); } if (k === 'save') { saveOut(); return; }
   if (run) { if (run.mode === 'make') return; stop(); if (k === 'play') return; }
   if (k === 'play') play('look'); else if (k === 'make') { if (!window.MediaRecorder || !cv.captureStream) { say('This browser can\'t make videos. Use Safari on your phone or Chrome on your laptop.'); return; } play('make'); }
   else if (k === 'tap') startTap();
+  else if (k === 'redo') startTap(+v);
+  else if (k === 'shift') { shift(+b.dataset.d); wordUi(); still(); }
   else if (k === 'look') { S.look = v; note = ''; say(''); lookUi(); trimUi(); trackUi(); buttons(); seekStill(); }
-  else if (k === 'len') { S.len = +v; S.times = []; trimUi(); wordUi(); still(); }
+  else if (k === 'len') { S.len = +v; S.times = []; S.wt = []; trimUi(); wordUi(); still(); }
   else if (k === 'nudge') { const r = $(`[data-cmr="${v}"]`); set(v, clamp(S[v] + b.dataset.d * (v === 'vidAt' ? .04 : .1), 0, +r.max)); r.value = S[v]; }
   else if (k === 'track') { const few = S.look === 'full' || S.look === 'float', key = few ? 'few' : 'big', i = +v, max = S.look === 'float' ? 3 : 4; let L = S[key].slice(); if (L.includes(i)) L = L.filter(j => j !== i); else { L.push(i); if (few && L.length > max) L.shift(); } if (!L.length) { say('Keep at least one track.'); return; } S[key] = L; trackUi(); still(); }
   else if (k === 'mix') { const P = BANK.map((_, i) => i).filter(i => i !== 69).sort(() => Math.random() - .5); S.mix = S.als.tracks.map((_, i) => P[i % P.length]); trackUi(); still(); }
   else if (k === 'unmix') { S.mix = null; trackUi(); still(); }
-  else if (k === 'kit') { S.words = window.HOMEHUB.lyrics(); S.times = []; wordUi(); still(); }
+  else if (k === 'kit') { S.words = window.HOMEHUB.lyrics(); S.times = []; S.wt = []; wordUi(); still(); }
   else if (k === 'at') { S.at = v; trackUi(); still(); }
-  else if (k === 'wordsAt' || k === 'wordsLook') { S[k] = v; wordUi(); still(); }
+  else if (k === 'wordsAt' || k === 'wordsLook' || k === 'tapBy') { S[k] = v; wordUi(); still(); }
 }
-function set(k, v) { S[k] = v; if (k === 'songAt') { S.times = S.times.length ? [] : S.times; } times(); k === 'vidAt' ? seekStill() : still(); }
+function set(k, v) { S[k] = v; if (k === 'songAt' && S.times.length) { S.times = []; S.wt = []; wordUi(); } times(); k === 'vidAt' ? seekStill() : still(); }
 function input(x) {
   const t = x.target;
   if (t.dataset.cmr) { if (run) stop(); set(t.dataset.cmr, +t.value); }
-  else if (t.id === 'cmw') { if (run) stop(); const n = lines().length, had = !!S.words.trim(); S.words = t.value; if (lines().length !== n) S.times = []; if (had !== !!S.words.trim() || !S.times.length) wordUi(); still(); }
+  else if (t.id === 'cmw') { if (run) stop(); const n = lines().length, had = !!S.words.trim(); S.words = t.value; S.wt = S.wt.map((l, i) => l && lines()[i] != null && split(lines()[i]).length === l.length ? l : null); if (lines().length !== n) S.times = []; S.wt = []; if (had !== !!S.words.trim() || !S.times.length) wordUi(); still(); }
   else if (t.id === 'cmbar1') { S.bar1 = clamp(Math.round(+t.value) || 1, 1, 999); still(); }
 }
 async function load(k, f) {
@@ -242,7 +286,7 @@ async function load(k, f) {
     if (k === 'song') {
       const buf = await ctx().decodeAudioData(await f.arrayBuffer()).catch(() => { throw new Error('Couldn\'t open that song. Try an MP3 or WAV.'); });
       const d = buf.getChannelData(0), h = Math.floor(buf.sampleRate / 50), P = new Float32Array(Math.ceil(d.length / h)); let top = .01; for (let i = 0; i < P.length; i++) { let m = 0; for (let j = i * h; j < (i + 1) * h; j += 4) { const q = Math.abs(d[j] || 0); if (q > m) m = q; } P[i] = m; if (m > top) top = m; } for (let i = 0; i < P.length; i++) P[i] /= top;
-      S.song = {name, buf, peaks: P}; S.songAt = 0; S.times = []; if (S.als) autoPick();
+      S.song = {name, buf, peaks: P}; S.songAt = 0; S.times = []; S.wt = []; if (S.als) autoPick();
     } else if (k === 'vid') {
       const url = URL.createObjectURL(f), old = S.vid; await new Promise((ok, no) => { const z = setTimeout(no, 15000), done = g => { clearTimeout(z); vd.onloadeddata = vd.onerror = null; g(); }; vd.onloadeddata = () => done(vd.videoWidth ? ok : no); vd.onerror = () => done(no); vd.src = url; vd.load(); }).catch(() => { URL.revokeObjectURL(url); S.vid = null; throw new Error('This browser can\'t open that video. iPhone videos can fail in Chrome on a laptop, so try it on your phone.'); });
       if (old) URL.revokeObjectURL(old.url); S.vid = {name, url, dur: vd.duration}; S.vidAt = 0;

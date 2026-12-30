@@ -581,3 +581,6 @@ input[type=date]{width:100%;font:inherit;color:var(--text);background:#0d0d10;bo
 .cm .chip{min-height:38px}#cmtap{margin:10px 0 4px;white-space:normal;line-height:1.15}
 .cmdone{margin:16px 0}.cmdone video{display:block;width:min(100%,260px);margin:0 auto 12px;border-radius:8px}
 .cm.blank .cmprev{display:none}
+@font-face{font-family:Arimo;src:url(fonts/arimo.woff2) format("woff2");font-display:swap}
+#cmtap{min-height:64px;touch-action:manipulation}.cmshift{display:flex;gap:8px;margin:6px 0 10px}
+.cmline{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;margin-bottom:6px}.cmline span{font:18px var(--vt);color:var(--chroma)}.cmline b{font-weight:600;overflow-wrap:anywhere;line-height:1.25}
