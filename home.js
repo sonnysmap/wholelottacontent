@@ -129,12 +129,12 @@ const cfg = () => H.config || {}, log = () => H.log || {};
 /* ---------- artists: the list and the tag on each release live in MAP. Everything saved without a tag is the main artist's ---------- */
 // MAP keeps the list in one document, sys/artists = {list: [{id, name, order}]}. Until it's there, only the main artist shows.
 // This repo is public: never put another artist's name or id in it.
-// The first id is the main artist and never changes. No tag, or a tag that isn't on the list, means the main artist.
+// The first id is the main artist and never changes. No tag means the main artist. A tag that isn't on the list is hidden.
 const MAIN = 'sonny', START = [{id: MAIN, name: 'Sonny'}];
 const setList = l => { const L = (Array.isArray(l) ? l : []).filter(x => x && /^[\w-]+$/.test(x.id || '')).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9)); return (L.some(x => x.id === MAIN) ? L : [START[0], ...L]).map(x => ({id: x.id, name: String(x.name || '').trim() || 'No name yet', main: x.id === MAIN})); };
 let ARTISTS = setList(START), gotArtists = false;
 const who = () => { const a = cfg().artist || ''; return a && a !== MAIN && (!gotArtists || ARTISTS.some(x => x.id === a)) ? a : ''; }; // '' is the main artist
-const tagged = t => !gotArtists && t && t !== MAIN ? t : ARTISTS.some(x => x.id === t && !x.main) ? t : ''; // whose something is
+const tagged = t => { t = String(t || ''); return t === MAIN ? '' : t; }; // whose something is. An id that isn't on the list matches nobody, so it stays hidden
 const ownKey = k => who() ? k + '@' + who() : k; // the main artist's records keep their old names
 const artistName = () => (ARTISTS.find(x => who() ? x.id === who() : x.main) || {name: ''}).name;
 const sendCheck = () => who() ? `<p class="small muted">Before you send, check you're on ${e(artistName())}'s account and email.</p>` : '';
