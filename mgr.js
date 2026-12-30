@@ -4,7 +4,7 @@
 // This repo is public: no places, names or addresses belong in here.
 window.MGR = api => {
 'use strict';
-const {A, e, H, setH, w, until, niceDate, plural, sec, sheetHead, kitVal, KIT, song: find, songRows, cfg, setCfg, disc, kitSheet, songSheet} = api;
+const {A, e, H, setH, w, until, niceDate, plural, sec, sheetHead, kitVal, KIT, song: find, songRows, ownKey, artistId, sendCheck, who, artistName, cfg, setCfg, disc, kitSheet, songSheet} = api;
 const F = new Map(); let open = null, chip = 'all', more = {}, editing = false;
 const DAY = 86400e3, PRI = [['now', 'Send now'], ['good', 'Good shots'], ['stretch', 'Stretches']];
 const KIND = {show: 'Show', contest: 'Contest', radio: 'Radio', playlist: 'Playlist', interview: 'Interview', page: 'Page', blog: 'Blog', label: 'Label'};
@@ -13,9 +13,8 @@ const str = x => typeof x === 'string' ? x.trim() : '', isDay = x => /^\d{4}-\d\
 const dayOf = ts => A().ymd(new Date(ts)), since = d => -until(d);
 
 /* ---------- where each one stands ---------- */
-// Everything saved so far belongs to one artist. A second artist gets their own records beside these (f-<id>@<artist>, and a
-// profile of their own in config), so nothing here has to be moved or rewritten when that gets added.
-const keyOf = id => 'f-' + id;
+// Each artist has their own record for a place. A place shows for the artists in its "for" list, or the main artist if it has none.
+const keyOf = id => ownKey('f-' + id), fits = f => Array.isArray(f.for) && f.for.length ? f.for.includes(artistId()) : !who();
 const st = f => { const s = H()[keyOf(f.id)] || {}, b = f.start || {}; return 'st' in s ? s : {...s, st: b.st || '', at: isDay(b.at) ? b.at : ''}; };
 const setSt = (id, x) => { const f = F.get(id); setH(keyOf(id), {...st(f), ...x}); A().render(); };
 const wait = f => f.follow === false ? 0 : +f.follow || (f.how === 'form' && f.kind !== 'show' ? 0 : 14);
@@ -26,14 +25,14 @@ function where(f) { // open, over, follow, wait, quiet, yes, no, skip
   if (s.st) return s.st;
   return f.gone || (isDay(f.due) && until(f.due) < 0) ? 'over' : 'open';
 }
-const all = () => [...F.values()].filter(f => str(f.name)).sort((a, b) => (a.rank || 999) - (b.rank || 999) || a.name.localeCompare(b.name));
+const all = () => [...F.values()].filter(f => str(f.name) && fits(f)).sort((a, b) => (a.rank || 999) - (b.rank || 999) || a.name.localeCompare(b.name));
 const next = f => opens(f) ? f.opens : isDay(f.due) ? f.due : '';
 const dated = L => L.filter(f => next(f)).sort((a, b) => next(a) < next(b) ? -1 : next(a) > next(b) ? 1 : 0);
 const away = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
 const when = f => opens(f) ? `Opens ${niceDate(f.opens)}` : isDay(f.due) ? `Due ${niceDate(f.due)}` : '';
 
 /* ---------- the song and your stuff ---------- */
-const song = () => find(cfg().mgrSong) || find(cfg().next);
+const song = () => find(cfg()[ownKey('mgrSong')]) || find(cfg()[ownKey('next')]);
 const YOU = ['bio', 'links', 'live', 'press', 'email', 'ig', 'artist', 'city'];
 const lab = k => { const d = KIT.find(x => x[0] === k); return d ? d[1] : k; };
 const val = k => k === 'song' ? (song() || {title: ''}).title : kitVal(song(), k);
@@ -70,8 +69,9 @@ function big(f) {
   return `<button class="mgbig" data-act="hm-mg" data-id="${e(f.id)}"><span class="mgk">${opens(f) ? 'OPENS' : 'DUE'} ${away(n).toUpperCase()}</span><b>${e(f.name)}</b><span>${e(str(f.why) || facts(f))}</span><span class="mgt">${opens(f) ? `<i>${niceDate(f.opens)} opens</i>` : ''}${isDay(f.due) ? `<i>${niceDate(f.due)} closes</i>` : ''}${miss ? `<i>${plural(miss, 'thing')} missing</i>` : ''}</span></button>`;
 }
 function vList() {
-  const L = all(); if (!L.length) return `<h1>Manager</h1><p>Shows, contests, radio, playlists and pages to send your music to, with what each one wants and what to say.</p><p class="muted small">Your list comes in as a data file.</p><button class="btn hot wide" data-act="vault-import">Import your list</button>${stuffRow()}`;
-  const at = k => L.filter(f => where(f) === k), op = at('open'), D = dated(op), top = D[0], soon = D.slice(1), S = song();
+  const L = all(); if (!L.length && F.size) return `<h1>Manager</h1><p>No places picked for ${e(artistName())} yet. The ones on your list fit your other music better.</p>${stuffRow()}${songRow()}<button class="link small" style="margin-top:18px" data-act="vault-import">Import new places</button>`;
+  if (!L.length) return `<h1>Manager</h1><p>Shows, contests, radio, playlists and pages to send your music to, with what each one wants and what to say.</p><p class="muted small">Your list comes in as a data file.</p><button class="btn hot wide" data-act="vault-import">Import your list</button>${stuffRow()}`;
+  const at = k => L.filter(f => where(f) === k), op = at('open'), D = dated(op), top = D[0], soon = D.slice(1);
   const kinds = Object.keys(KIND).filter(k => op.some(f => f.kind === k)), near = op.some(f => f.near);
   if (chip !== 'all' && chip !== 'near' && !kinds.includes(chip)) chip = 'all';
   const inn = op.filter(f => chip === 'all' || (chip === 'near' ? f.near : f.kind === chip));
@@ -81,7 +81,7 @@ function vList() {
   ${group('due', 'Coming up', soon, f => `${when(f)} · ${short(f) ? plural(short(f), 'thing') + ' missing' : asks(f).length ? 'You have everything' : KIND[f.kind] || ''}`, f => until(next(f)) + 'd', 0, 4)}
   ${group('fu', 'Follow up', at('follow'), f => `Sent ${niceDate(st(f).at)}, no answer yet`, () => 'WRITE')}
   ${stuffRow()}
-  <button class="hmrow" data-act="hm-mgsong">${S ? disc(S) : ''}<span class="grow"><b>${S ? 'Sending: ' + e(S.title) : 'Pick a song to send'}</b><small>${S ? (val('stream') ? 'The messages use this song' : 'No streaming link yet') : 'The messages need one'}</small></span><em class="mgr">CHANGE</em></button>
+  ${songRow()}
   <div class="chips mgchips">${[['all', 'All'], ...(near ? [['near', 'Near you']] : []), ...kinds.map(k => [k, MANY[k]])].map(([k, l]) => `<button class="chip${chip === k ? ' on' : ''}" data-act="hm-mgchip" data-id="${k}">${l}</button>`).join('')}</div>
   ${PRI.map(([p, t]) => group(p, t, inn.filter(f => (PRI.some(x => x[0] === f.pri) ? f.pri : 'good') === p), f => [facts(f), str(f.why)].filter(Boolean).join('. '), f => next(f) ? (opens(f) ? 'OPENS ' : 'DUE ') + niceDate(next(f)) : '')).join('') || ''}
   ${inn.length ? '' : '<p class="empty">You got through all of these</p>'}
@@ -89,6 +89,7 @@ function vList() {
   ${group('past', 'Done', past, f => END[where(f)], null, 1, 3)}
   <button class="link small" style="margin-top:18px" data-act="vault-import">Import new places</button>`;
 }
+const songRow = () => { const S = song(); return `<button class="hmrow" data-act="hm-mgsong">${S ? disc(S) : ''}<span class="grow"><b>${S ? 'Sending: ' + e(S.title) : 'Pick a song to send'}</b><small>${S ? (val('stream') ? 'The messages use this song' : 'No streaming link yet') : 'The messages need one'}</small></span><em class="mgr">CHANGE</em></button>`; };
 const stuffRow = () => { const n = YOU.filter(k => val(k)).length; return `<button class="hmrow" data-act="hm-mgstuff" style="margin-top:16px"><span class="grow"><b>Your stuff</b><small>Bio, links, photos and live video, ready to copy</small></span><em class="hmnum">${n}/${YOU.length}</em></button>`; };
 
 /* ---------- one place ---------- */
@@ -112,12 +113,12 @@ function vOne() {
   const say = editing ? `${sec('Your message')}<form id="mged"><textarea name="m" style="min-height:220px">${e(m)}</textarea><button class="btn hot wide" style="margin-top:10px">Save</button></form>${str(s.msg) ? '<button class="link small" data-act="hm-mgreset">Go back to the first version</button>' : ''}`
     : m ? `${sec(f.how === 'form' ? 'What to write' : 'Send this')}<div class="proj">${f.how !== 'form' && str(f.to) ? card('to', 'TO', f.to) : ''}${f.how === 'email' ? card('subj', 'SUBJECT', subject(f)) : ''}${card('msg', 'MESSAGE', m, 1)}</div>${n ? `<p class="small muted">${plural(n, 'blank')} left. <button class="link small" data-act="hm-mgkit">Fill in your stuff</button></p>` : ''}` : str(f.to) ? `<div class="proj">${card('to', 'TO', f.to)}</div>` : '';
   const act = (x, l, c = '') => `<button class="btn${c}" data-act="hm-mgset" data-id="${x}">${l}</button>`, rules = link(f.rules) ? `<p class="small"><a class="mglink" href="${e(link(f.rules))}" target="_blank" rel="noopener">Where it says how to send ↗</a></p>` : '';
-  if (is === 'open') return `${top}${need}${say}${editing ? '' : `<div class="hmtwo" style="margin-top:12px">${btn(g)}${act('sent', 'I sent it', ' hot')}</div>`}${rules}<p class="muted small">${wait(f) ? `If they don't answer in ${plural(wait(f), 'day')}, a follow-up shows up here.` : f.follow === false ? 'They ask people not to follow up.' : 'No follow-up needed for this one.'}</p><button class="link small" data-act="hm-mgset" data-id="skip">Not for me</button>`;
+  if (is === 'open') return `${top}${need}${say}${editing ? '' : `<div class="hmtwo" style="margin-top:12px">${btn(g)}${act('sent', 'I sent it', ' hot')}</div>${sendCheck()}`}${rules}<p class="muted small">${wait(f) ? `If they don't answer in ${plural(wait(f), 'day')}, a follow-up shows up here.` : f.follow === false ? 'They ask people not to follow up.' : 'No follow-up needed for this one.'}</p><button class="link small" data-act="hm-mgset" data-id="skip">Not for me</button>`;
   const back = `<button class="link small" data-act="hm-mgset" data-id="">${is === 'skip' ? 'Put it back on the list' : 'I haven\'t sent it'}</button>`;
   if (is === 'over') return `${top}<p class="hmline"><span>Closed</span></p>${rules}${btn(g)}`;
   if (is === 'skip') return `${top}${back}`;
   const sent = isDay(s.at) ? `Sent ${niceDate(s.at)}` : 'Sent', head = {yes: 'They said yes', no: 'They said no', quiet: 'No answer', wait: sent, follow: sent}[is];
-  const chase = is === 'follow' ? `${sec('Follow up once')}<div class="proj">${card('nudge', 'MESSAGE', nudge(f))}</div><div class="hmtwo" style="margin-top:12px">${btn(g)}${act('fu', 'I followed up', ' hot')}</div>` : '';
+  const chase = is === 'follow' ? `${sec('Follow up once')}<div class="proj">${card('nudge', 'MESSAGE', nudge(f))}</div><div class="hmtwo" style="margin-top:12px">${btn(g)}${act('fu', 'I followed up', ' hot')}</div>${sendCheck()}` : '';
   const nxt = is === 'wait' ? `<p class="muted small">${s.fu ? `You followed up ${niceDate(s.fu)}. That's enough, it's on them now.` : wait(f) && isDay(s.at) ? `Follow up ${niceDate(dayOf(new Date(s.at + 'T12:00').getTime() + wait(f) * DAY))} if they don't answer.` : 'Nothing else to do on this one.'}</p>` : '';
   return `${top}<p class="hmline"><span>${head}</span></p>${nxt}${chase}${/yes|no/.test(is) ? '' : `${sec('Did they answer?')}<div class="hmtwo">${act('yes', 'They said yes')}${act('no', 'They said no')}</div>`}${is === 'yes' && need ? need : ''}${rules}${back}`;
 }
@@ -146,7 +147,7 @@ function act(a, t) {
     case 'hm-mgedit': editing = true; A().render(); break;
     case 'hm-mgreset': editing = false; setSt(open, {msg: ''}); break;
     case 'hm-mgsong': pick(); break;
-    case 'hm-mgpicked': A().closeSheet(); setCfg({mgrSong: id}); break;
+    case 'hm-mgpicked': A().closeSheet(); setCfg({[ownKey('mgrSong')]: id}); break;
     case 'hm-mgnew': songSheet('', true); break;
     case 'hm-mgset': { const k = keyOf(open), was = H()[k], one = open, d = A().today();
       const x = id === 'sent' ? {st: 'sent', at: d, fu: ''} : id === 'fu' ? {st: 'sent', fu: d} : {st: id};
@@ -158,7 +159,7 @@ function act(a, t) {
 document.addEventListener('submit', x => { if (x.target.id !== 'mged') return; x.preventDefault(); editing = false; setSt(open, {msg: x.target.elements.m.value.trim()}); A().flash('Saved'); });
 
 return {
-  act, busy: () => editing,
+  act, pick, busy: () => editing,
   onSnap: snap => { F.clear(); snap.docs.forEach(d => F.set(d.id, {...d.data(), id: d.id})); if (open && !F.has(open)) open = null; },
   render: () => open && F.has(open) ? vOne() : vList(),
   home: () => { open = null; editing = false; }, show: id => { open = F.has(id) ? id : null; editing = false; },

@@ -595,3 +595,4 @@ input[type=date]{width:100%;font:inherit;color:var(--text);background:#0d0d10;bo
 .hmtwo>a.btn{display:grid;place-items:center;text-align:center;text-decoration:none}
 .hmep summary{list-style:none;cursor:pointer}.hmep summary::-webkit-details-marker{display:none}.hmep[open] summary em{transform:rotate(180deg)}.hmsub{width:calc(100% - 20px);margin-left:20px}
 .mgnote{border-left:4px solid #ffe04d;padding:3px 0 3px 13px;margin:14px 0;overflow-wrap:anywhere}.mgnote b{display:block;font:19px var(--vt);font-weight:400;letter-spacing:.05em;color:#ffe04d;text-transform:uppercase}
+.hmart{margin:0 0 14px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.hmart .chip{flex:none}

@@ -204,7 +204,7 @@ const progress = p => { const b = $('#cmbar'); if (b) b.style.transform = `scale
 const fileRow = (k, label, has, hint, accept) => `<label class="hmrow cmfile${has ? ' got' : ''}"><span class="grow"><b>${label}</b><small>${e(has || hint)}</small></span><em class="btn sm">${has ? 'Change' : 'Add'}</em><input type="file" data-cmfile="${k}" ${accept ? `accept="${accept}"` : ''} aria-label="${label}"></label>`;
 function build() {
   root = document.createElement('div'); root.className = 'cm';
-  root.innerHTML = `<h1>Make a clip</h1><p class="muted small">Your files stay on this device. Nothing gets uploaded or posted.</p>
+  root.innerHTML = `<div id="cmart"></div><h1>Make a clip</h1><p class="muted small">Your files stay on this device. Nothing gets uploaded or posted.</p>
   <div id="cmlook"></div><div id="cmfiles"></div>
   <div class="cmprev"><canvas id="cmcv" width="${W}" height="${H}" role="img" aria-label="Preview of your clip"></canvas><i id="cmbar"></i><video id="cmvd" playsinline muted preload="auto" aria-hidden="true" tabindex="-1"></video></div>
   <p id="cmsay" class="small" role="status"></p><div id="cmgo" class="hmtwo"></div><div id="cmout"></div>
@@ -298,5 +298,5 @@ async function load(k, f) {
   } catch (err) { console.error(err); say(err.message || 'Couldn\'t open that file.'); }
   lookUi(); trimUi(); trackUi(); wordUi(); buttons(); seekStill();
 }
-window.CLIPS = {render(m) { if (!root) build(); if (m.firstChild !== root) { m.replaceChildren(root); wordUi(); seekStill(); } }, song(id) { S.which = id; if (root) wordUi(); }, leave() { if (run) stop(); }, busy: () => !!run};
+window.CLIPS = {render(m) { if (!root) build(); const bar = window.HOMEHUB && window.HOMEHUB.artistBar ? window.HOMEHUB.artistBar() : '', at = root.querySelector('#cmart'); if (at && at.dataset.b !== bar) { at.innerHTML = bar; at.dataset.b = bar; } if (m.firstChild !== root) { m.replaceChildren(root); wordUi(); seekStill(); } }, song(id) { S.which = id; if (root) wordUi(); }, leave() { if (run) stop(); }, busy: () => !!run};
 })();

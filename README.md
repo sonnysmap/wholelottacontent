@@ -34,4 +34,4 @@ The CLIPS tab (`clip.js`) makes vertical videos in the browser: a video plus a s
 
 The MANAGER tab (`mgr.js`) keeps a list of places to send music to, soonest deadline first, with what each one asks for, a message to copy and a follow-up date. It never sends anything. The list is your own data (`users/<uid>/cq_find`), brought in with Import a data file, so no places or contacts live in this repo.
 
-Songs and EPs come from the MAP app: HOME reads `users/<uid>/releases` in the same Firebase project and never writes to it.
+Songs and EPs come from the MAP app: HOME reads `users/<uid>/releases` and the artist list in `users/<uid>/sys/artists` in the same Firebase project and never writes to them. The bio, links, next drop, songs and send list are kept per artist; records without an artist in their name belong to the main one.

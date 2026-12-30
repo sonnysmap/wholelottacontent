@@ -125,7 +125,23 @@ const PRACTICE = {
 let H = {}, view = 'room', site = null;
 const items = new Map(), memos = new Map(), got = {cq_home: false, cq_hq: false};
 const cfg = () => H.config || {}, log = () => H.log || {};
-const prof = () => ({artist: '', city: '', bio: '', email: '', ig: '', ...(cfg().profile || {})});
+
+/* ---------- artists: the list and the tag on each release live in MAP. Everything saved without a tag is the main artist's ---------- */
+// MAP keeps the list in one document, sys/artists = {list: [{id, name, order}]}. Until it's there, only the main artist shows.
+// This repo is public: never put another artist's name or id in it.
+// The first id is the main artist and never changes. No tag, or a tag that isn't on the list, means the main artist.
+const MAIN = 'sonny', START = [{id: MAIN, name: 'Sonny'}];
+const setList = l => { const L = (Array.isArray(l) ? l : []).filter(x => x && /^[\w-]+$/.test(x.id || '')).sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9)); return (L.some(x => x.id === MAIN) ? L : [START[0], ...L]).map(x => ({id: x.id, name: String(x.name || '').trim() || 'No name yet', main: x.id === MAIN})); };
+let ARTISTS = setList(START), gotArtists = false;
+const who = () => { const a = cfg().artist || ''; return a && a !== MAIN && (!gotArtists || ARTISTS.some(x => x.id === a)) ? a : ''; }; // '' is the main artist
+const tagged = t => !gotArtists && t && t !== MAIN ? t : ARTISTS.some(x => x.id === t && !x.main) ? t : ''; // whose something is
+const ownKey = k => who() ? k + '@' + who() : k; // the main artist's records keep their old names
+const artistName = () => (ARTISTS.find(x => who() ? x.id === who() : x.main) || {name: ''}).name;
+const sendCheck = () => who() ? `<p class="small muted">Before you send, check you're on ${e(artistName())}'s account and email.</p>` : '';
+const artistBar = () => ARTISTS.length < 2 ? '' : `<div class="chips hmart" role="group" aria-label="Artist">${ARTISTS.map(x => { const on = who() ? x.id === who() : x.main; return `<button class="chip${on ? ' on' : ''}" aria-pressed="${on}" data-act="hm-artist" data-id="${x.main ? '' : e(x.id)}">${e(x.name)}</button>`; }).join('')}</div>`;
+// Every other artist starts blank and never borrows anything from the main one, so the two can't get linked by accident.
+const prof = () => { const m = {artist: '', city: '', bio: '', email: '', ig: '', sound: 'alt R&B', ...(cfg().profile || {})}; if (!m.sound) m.sound = 'alt R&B'; return who() ? {...((cfg().profiles || {})[who()] || {})} : m; };
+const setProf = p => setH('config', who() ? {profiles: {...(cfg().profiles || {}), [who()]: p}} : {profile: p});
 const gear = () => ({guitar: false, keys: false, ...(cfg().gear || {})});
 const w = p => Promise.resolve(p).catch(err => { console.error(err); A().flash('Could not save. Try again.'); });
 const clean = o => { const r = {...o}; delete r.id; return r; };
@@ -137,8 +153,8 @@ function drop(id, word) { const it = items.get(id); if (!it) return; items.delet
   const t = it.kind === 'memo' ? setTimeout(() => { memos.delete(id); w(A().store.del('cq_memo/' + id)); }, 7000) : 0;
   A().closeSheet(); A().render(); A().flash(word, () => { clearTimeout(t); save(it); }); }
 const of = type => [...items.values()].filter(x => x.type === type).sort((a, b) => (b.created || 0) - (a.created || 0));
-const songs = st => of('song').map(s => isOut(s) ? {...s, status: 'out'} : s).filter(s => !st || s.status === st); // a song whose date has passed is out
-const next = () => song(cfg().next);
+const songs = st => of('song').filter(s => tagged(s.artist) === who()).map(s => isOut(s) ? {...s, status: 'out'} : s).filter(s => !st || s.status === st); // a song whose date has passed is out
+const mine = s => s && tagged(s.artist) === who() ? s : null, next = () => mine(song(cfg()[ownKey('next')]));
 
 /* ---------- songs from the MAP app: read only. MAP is where they get added, renamed, dated and deleted ---------- */
 const MAP = new Map(); let mapErr = false;
@@ -148,21 +164,22 @@ function mapSong(id) { // 'map.<release>' is a single or a whole EP, 'map.<relea
   const [, rid, tid] = String(id).split('.'), d = MAP.get(rid); if (!d) return null;
   const T = tracksOf(d), t = tid ? T.find(x => String(x.id) === tid) : null; if (tid && !t) return null;
   const name = String(d.title || '').trim() || 'Untitled', st = String(d.status || ''), out = st === 'Released', day = /^\d{4}-\d\d-\d\d$/.test(d.target || '') ? d.target : '';
-  return {id, type: 'song', map: true, rid, title: t ? String(t.title || '').trim() || 'Untitled' : name, on: t ? name : '', kind: T.length < 2 && d.kind !== 'album' && !t ? 'Single' : KINDS[d.kind] || 'EP', count: T.length, stage: (t && String(t.st || '')) || st,
+  return {id, type: 'song', map: true, artist: String(d.artist || ''), rid, title: t ? String(t.title || '').trim() || 'Untitled' : name, on: t ? name : '', kind: T.length < 2 && d.kind !== 'album' && !t ? 'Single' : KINDS[d.kind] || 'EP', count: T.length, stage: (t && String(t.st || '')) || st,
     status: out ? 'out' : /^(Planning|Writing)$/.test(st) ? 'idea' : 'fin', date: !out && day && until(day) >= 0 ? day : '', late: !out && day && until(day) < 0 ? day : '', only: T.length === 1 ? String(T[0].id) : '', clip: rel(id).clip || ''};
 }
 function song(id) { if (/^map\./.test(id || '')) return mapSong(id); const s = items.get(id); return s && s.type === 'song' ? s : null; }
-const mapList = () => [...MAP.entries()].sort((a, b) => (a[1].order ?? 1e9) - (b[1].order ?? 1e9)).map(([id]) => mapSong('map.' + id));
+const mapList = () => [...MAP.entries()].sort((a, b) => (a[1].order ?? 1e9) - (b[1].order ?? 1e9)).map(([id]) => mapSong('map.' + id)).filter(mine);
 // Rows for a "which song" sheet: singles are one row, EPs and albums open up into their songs. whole: the EP itself can be picked too.
 function songRows(act, whole) {
   const row = (s, sub, on) => `<button class="hmrow${on ? ' hmsub' : ''}" data-act="${act}" data-id="${e(s.id)}">${on ? '' : disc(s)}<span class="grow"><b>${e(s.title)}</b><small>${e(sub)}</small></span></button>`;
   const L = mapList(), one = s => { const T = tracksOf(MAP.get(s.rid)); if (T.length < 2) return row(s, [s.kind, s.stage].filter(Boolean).join(' · '));
     return `<details class="hmep"><summary class="hmrow">${disc(s)}<span class="grow"><b>${e(s.title)}</b><small>${e([s.kind, plural(T.length, 'song'), s.stage].filter(Boolean).join(' · '))}</small></span><em class="mgr">▾</em></summary>${whole ? row(s, 'The whole ' + (s.kind === 'EP' ? 'EP' : s.kind.toLowerCase()), 1) : ''}${T.map(t => mapSong(s.id + '.' + t.id)).map(t => row(t, t.stage, 1)).join('')}</details>`; };
-  const mine = [...songs('out'), ...songs('fin'), ...songs('idea')];
-  return `${mapErr ? '<p class="small muted">Couldn\'t read your songs from MAP. Close the app and open it again.</p>' : ''}${L.length ? sec('From MAP', L.length) + L.map(one).join('') : A().store && A().store.local ? '<p class="small muted">Sign in to see your songs from MAP.</p>' : mapErr ? '' : '<p class="small muted">No songs in MAP yet.</p>'}${mine.length ? sec('Added here', mine.length) + mine.map(s => row(s, STAT[s.status] || '')).join('') : ''}`;
+  const typed = [...songs('out'), ...songs('fin'), ...songs('idea')];
+  return `<i data-songs="${act}" hidden></i>${artistBar()}${mapErr ? '<p class="small muted">Couldn\'t read your songs from MAP. Close the app and open it again.</p>' : ''}${L.length ? sec('From MAP', L.length) + L.map(one).join('') : A().store && A().store.local ? '<p class="small muted">Sign in to see your songs from MAP.</p>' : mapErr ? '' : '<p class="small muted">' + (ARTISTS.length > 1 ? 'No songs for ' + e(artistName()) + ' in MAP yet. Tag them there and they show up here.' : 'No songs in MAP yet.') + '</p>'}${typed.length ? sec('Added here', typed.length) + typed.map(s => row(s, STAT[s.status] || '')).join('') : ''}`;
 }
 
 function onSnap(c, snap) {
+  if (c === 'sys') { const d = snap.docs.find(x => x.id === 'artists'); if (d) ARTISTS = setList((d.data() || {}).list); else if (!snap.fromCache) ARTISTS = setList(START); if (d || !snap.fromCache) gotArtists = true; return; } // nothing else in there is read
   if (c === 'releases') { MAP.clear(); mapErr = false; snap.docs.forEach(d => { if (!/[\/.]/.test(d.id)) MAP.set(d.id, d.data() || {}); }); return; }
   if (c === 'cq_find') { M.onSnap(snap); return; }
   if (c === 'cq_home') { H = Object.fromEntries(snap.docs.map(d => [d.id, d.data()])); }
@@ -277,7 +294,7 @@ function vRoom() {
   return `<div class="hmwrap"><div class="hmroom">${roomArt()}
   <div class="hmtv"><div class="tv tv-silver"><div class="bezel"><div class="scr${scr ? '' : ' green'}">${scr ? `<img alt="" src="${scr}" data-thumb="${n.clip}">` : ''}<i class="lines"></i><i class="glare"></i><div class="hmbig${scr ? ' on' : ''}">${n ? `<small>${e(n.title)}</small>` : ''}${big}</div></div></div><div class="side"><i class="knob"></i><i class="knob sm"></i><i class="grille"></i></div></div></div>
   <i class="hmscan"></i><span class="hmosd" style="left:14px">CAM 00 ROOM</span><span class="hmosd" style="right:14px" data-clock>${A().clock()}</span>
-  ${tag(18, 164, 'IDEAS', I ? I + ' on the line' : 'line\'s empty', 1)}${tag(26, 606, 'NEXT DROP')}${tag(74, 735, 'RECORD', 'tap a pad')}
+  ${tag(18, 164, 'IDEAS', I ? I + ' on the line' : 'line\'s empty', 1)}${tag(26, 606, 'NEXT DROP')}${ARTISTS.length > 1 && who() ? tag(26, 416, e(artistName().slice(0, 18))) : ''}${tag(74, 735, 'RECORD', 'tap a pad')}
   <div class="hmtoday${t.done ? ' did' : ''}"><span class="hmtag">TODAY${t.done ? ' <em>done ✓</em>' : ''}</span><p><span>${e(words)}</span></p></div>
   <span class="hmtag" style="left:124px;top:611px">PRACTICE <em>${l.done ? 'done ✓' : l.off ? 'day off' : l.skill.replace('+', ' + ').replace('production', 'beats')}</em></span>
   ${hit(0, 34, 390, 156, 'data-go="hm:ideas"', 'Ideas, ' + I)}${hit(18, 434, 210, 142, 'data-go="hm:release"', 'Next drop')}${hit(232, 372, 158, 262, 'data-act="hm-today"', 'Today: ' + t.t)}${hit(112, 578, 122, 58, 'data-act="hm-practice"', 'Practice')}${hit(18, 578, 92, 54, 'data-go="hm:release"', 'Next drop')}${hit(8, 638, 300, 122, 'data-act="hm-record"', 'Record an idea')}
@@ -324,7 +341,7 @@ function vRelease() {
   <p class="muted small">Apple Music and Deezer only take pitches from labels and distributors, so ask yours.</p>`;
 }
 // key, label, belongs to the song (1) or to you (0), long text
-const KIT = [['artist', 'Artist name', 0], ['city', 'City', 0], ['email', 'Your email', 0], ['ig', 'Instagram', 0], ['bio', 'Short bio', 0, 1], ['links', 'Links to your music', 0, 1], ['live', 'Live video link', 0], ['press', 'Link to photos of you', 0], ['line', 'One line about the song', 1], ['stream', 'Streaming link', 1], ['wav', 'WAV download link (Drive or Dropbox)', 1], ['photos', 'Photos and cover link', 1], ['credits', 'Credits: writers, producers, features', 1, 1], ['lyrics', 'Lyrics', 1, 1]];
+const KIT = [['artist', 'Artist name', 0], ['city', 'City', 0], ['email', 'Your email', 0], ['ig', 'Instagram', 0], ['sound', 'Your sound, in a few words', 0], ['bio', 'Short bio', 0, 1], ['links', 'Links to your music', 0, 1], ['live', 'Live video link', 0], ['press', 'Link to photos of you', 0], ['line', 'One line about the song', 1], ['stream', 'Streaming link', 1], ['wav', 'WAV download link (Drive or Dropbox)', 1], ['photos', 'Photos and cover link', 1], ['credits', 'Credits: writers, producers, features', 1, 1], ['lyrics', 'Lyrics', 1, 1]];
 const kitVal = (s, k) => { const d = KIT.find(x => x[0] === k); return String((d && !d[2] ? prof()[k] : s && ((rel(s.id).kit || {})[k] || (s.on && 'map.' + s.rid + '.' + rel('map.' + s.rid).only === s.id && (rel('map.' + s.rid).kit || {})[k]))) || '').trim(); };
 const setRel = (id, f) => { setH('r-' + id, f); A().render(); };
 
@@ -337,7 +354,7 @@ function draft(kind, x = {}, all = false) {
   if (kind === 'blog') return {subject: `${name} by ${artist}, for people who like ${x.heard || '[artist they covered]'}`, body: `Hi ${who},\n\nYour piece on ${x.heard || '[artist they covered]'} is why I'm writing to you. I'm ${artist}, and my new song is ${name}. ${line}.\n\n${x.when || '[one true thing about how it got made]'}\n\nListen: ${v('stream', 'streaming link')}\nPhotos and cover: ${v('photos', 'link')}\n\n${sign}`};
   // KEXP wants credits, bio and lyrics in the email. Everyone else gets whichever ones are filled in.
   const extra = [['credits', 'credits'], ['bio', 'short bio'], ['lyrics', 'lyrics']].filter(([k]) => all || kitVal(s, k)), said = extra.map(k => k[1]).join(', ').replace(/, ([^,]*)$/, ' and $1');
-  return {subject: `${name} by ${artist}, alt R&B from ${city}`, body: `Hi ${x.name || 'there'},\n\nI'm ${artist}, an independent artist from ${city}, and I'd like to send you my song ${name}. ${line}.${x.heard && x.show ? ` I heard ${x.heard} on ${x.show} and think it would sit well next to that.` : ''}\n\nListen: ${v('stream', 'streaming link')}\nClean WAV: ${v('wav', 'download link')}\nOut: ${s && s.date ? niceDate(s.date) : '[date]'}\n\n${said ? `The ${said} ${extra.length > 1 || extra[0][0] !== 'bio' ? 'are' : 'is'} below. ` : ''}Thanks for listening.\n\n${sign}${extra.map(([k, l]) => `\n\n${k.toUpperCase()}\n${v(k, l)}`).join('')}`};
+  return {subject: `${name} by ${artist}, ${v('sound', 'your sound')} from ${city}`, body: `Hi ${x.name || 'there'},\n\nI'm ${artist}, an independent artist from ${city}, and I'd like to send you my song ${name}. ${line}.${x.heard && x.show ? ` I heard ${x.heard} on ${x.show} and think it would sit well next to that.` : ''}\n\nListen: ${v('stream', 'streaming link')}\nClean WAV: ${v('wav', 'download link')}\nOut: ${s && s.date ? niceDate(s.date) : '[date]'}\n\n${said ? `The ${said} ${extra.length > 1 || extra[0][0] !== 'bio' ? 'are' : 'is'} below. ` : ''}Thanks for listening.\n\n${sign}${extra.map(([k, l]) => `\n\n${k.toUpperCase()}\n${v(k, l)}`).join('')}`};
 }
 const F = {radio: [['name', 'Music director\'s name, if you know it'], ['heard', 'Artist you heard them play (only if you did)'], ['show', 'On which show']], blog: [['name', 'Writer\'s name'], ['heard', 'Artist they covered'], ['when', 'One true thing about how the song got made']], curator: [['name', 'Their name'], ['show', 'Playlist'], ['heard', 'A song on it you like'], ['when', 'Where the chorus starts, like 0:45']], follow: [['name', 'Their name'], ['when', 'When you sent it']]};
 function mailSheet(id) {
@@ -349,7 +366,7 @@ function mailSheet(id) {
     const mk = t => e(t).replace(/\[[^\]\n]{2,60}\]/g, m => `<mark>${m}</mark>`);
     const draw = () => { const d = draft(kind, get(), id === 'kexp'), blanks = new Set((d.subject + d.body).match(/\[[^\]\n]{2,60}\]/g) || []).size;
       box.innerHTML = `${p ? `<div class="field" style="margin-top:0"><div class="lab">TO<button class="copy" data-k="to">COPY</button></div>${e(p.mail)}</div>` : ''}<div class="field"><div class="lab">SUBJECT<button class="copy" data-k="subject">COPY</button></div>${mk(d.subject)}</div><div class="field"><div class="lab">MESSAGE<button class="copy" data-k="body">COPY</button></div>${mk(d.body)}</div>
-      ${blanks ? `<button class="btn wide" data-act="hm-kit">${plural(blanks, 'blank')} left. Open the song kit</button>` : p ? `<a class="btn hot wide" target="_blank" rel="noopener" href="mailto:${p.mail}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}">Open in mail</a>` : ''}
+      ${blanks ? `<button class="btn wide" data-act="hm-kit">${plural(blanks, 'blank')} left. Open the song kit</button>` : p ? `<a class="btn hot wide" target="_blank" rel="noopener" href="mailto:${p.mail}?subject=${encodeURIComponent(d.subject)}&body=${encodeURIComponent(d.body)}">Open in mail</a>${sendCheck()}` : ''}
       ${p ? `<button class="btn wide" style="margin-top:8px" data-act="hm-sent" data-close="1" data-id="${p.id}">${sentOf(next())[p.id] ? 'Not sent after all' : 'I sent it'}</button><p class="small" style="margin:8px 0 0;color:#5a5446">If your mail app cuts the message off, copy it from here.</p>` : ''}`; };
     f.addEventListener('input', draw); f.addEventListener('submit', x => x.preventDefault()); draw();
     box.addEventListener('click', x => { const b = x.target.closest('[data-k]'); if (b) A().copyText(b.dataset.k === 'to' ? p.mail : draft(kind, get(), id === 'kexp')[b.dataset.k], b); });
@@ -357,10 +374,10 @@ function mailSheet(id) {
 }
 function kitSheet(s = next(), you = false, at = '') {
   const row = ([k, l, mine, long]) => `<label class="f">${e(l)}</label>${long ? `<textarea name="k_${k}" style="min-height:${k === 'lyrics' ? 140 : 70}px">${e(kitVal(s, k))}</textarea>` : `<input type="text" name="k_${k}" value="${e(kitVal(s, k))}" autocomplete="off">`}`;
-  A().openSheet(`${sheetHead('Song kit')}<form id="hmk">${(p => you ? p.reverse() : p)([s ? sec(e(s.title)) + KIT.filter(k => k[2]).map(row).join('') : '<p class="small muted">Pick a song in RELEASE to fill in its links and lyrics too.</p>', sec('You', 'same every time') + KIT.filter(k => !k[2]).map(row).join('')]).join('')}<button class="btn hot wide" style="margin-top:14px">Save</button></form>`, el => {
+  A().openSheet(`${sheetHead('Song kit')}<form id="hmk">${(p => you ? p.reverse() : p)([s ? sec(e(s.title)) + KIT.filter(k => k[2]).map(row).join('') : '<p class="small muted">Pick a song in RELEASE to fill in its links and lyrics too.</p>', sec(ARTISTS.length > 1 ? e(artistName()) : 'You', 'same every time') + KIT.filter(k => !k[2]).map(row).join('')]).join('')}<button class="btn hot wide" style="margin-top:14px">Save</button></form>`, el => {
     const to = at && el.querySelector(`[name=k_${at}]`); if (to) { to.focus(); to.scrollIntoView({block: 'center'}); }
     el.querySelector('#hmk').addEventListener('submit', x => { x.preventDefault(); const V = x.target.elements, g = t => Object.fromEntries(KIT.filter(k => !!k[2] === t).map(k => [k[0], V['k_' + k[0]].value.trim()]));
-      setH('config', {profile: g(false)}); if (s) setH('r-' + s.id, {kit: g(true), ...(s.only ? {only: s.only} : {})}); A().closeSheet(); A().render(); A().flash('Saved'); });
+      setProf(g(false)); if (s) setH('r-' + s.id, {kit: g(true), ...(s.only ? {only: s.only} : {})}); A().closeSheet(); A().render(); A().flash('Saved'); });
   });
 }
 function guideSheet() {
@@ -387,8 +404,8 @@ function songSheet(id, forMgr) {
     x.preventDefault(); const V = x.target.elements;
     if (s.map) { A().closeSheet(); setRel(s.id, {clip: A().driveId(V.clip.value)}); A().flash('Saved'); return; }
     const D = {title: V.title.value.trim(), clip: A().driveId(V.clip.value)}; if (!D.title) return;
-    A().closeSheet(); const it = save(id ? {...items.get(id), ...D} : {id: A().uid(), type: 'song', status: forMgr ? 'out' : 'fin', need: [], note: '', date: '', created: Date.now(), ...D});
-    if (!id && forMgr) { setCfg({mgrSong: it.id}); kitSheet(it, false, 'stream'); } else if (!id) { setCfg({next: it.id}); go('release'); } A().flash('Saved'); }));
+    A().closeSheet(); const it = save(id ? {...items.get(id), ...D} : {id: A().uid(), type: 'song', status: forMgr ? 'out' : 'fin', need: [], note: '', date: '', created: Date.now(), ...(who() ? {artist: who()} : {}), ...D});
+    if (!id && forMgr) { setCfg({[ownKey('mgrSong')]: it.id}); kitSheet(it, false, 'stream'); } else if (!id) { setCfg({[ownKey('next')]: it.id}); go('release'); } A().flash('Saved'); }));
 }
 let memoWatch = false;
 function watchMemos() { if (memoWatch) return; memoWatch = true; A().store.watch('cq_memo', snap => { snap.docs.forEach(d => memos.set(d.id, d.data())); document.querySelectorAll('[data-memo]').forEach(playMemo); }, () => { memoWatch = false; }); }
@@ -492,8 +509,9 @@ function act(a, t) {
     case 'hm-rec': toggleRec(); break;
     case 'hm-play': { const s = song(id); if (!s || !s.clip) break; t.innerHTML = `<iframe src="https://drive.google.com/file/d/${e(s.clip)}/preview" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe>`; t.removeAttribute('data-act'); break; }
     case 'hm-pick': pickSheet(); break;
-    case 'hm-picked': W.closeSheet(); setCfg({next: id}); go('release'); W.flash('That\'s your next drop'); break;
-    case 'hm-clipsong': A().openSheet(`${sheetHead('Which song is this?')}${songRows('hm-clippick')}`); break;
+    case 'hm-picked': W.closeSheet(); setCfg({[ownKey('next')]: id}); go('release'); W.flash('That\'s your next drop'); break;
+    case 'hm-artist': { const sheet = t.closest('.sheet-card'), again = sheet && sheet.querySelector('[data-songs]'); setCfg({artist: id}); M.home(); if (window.CLIPS) window.CLIPS.song(''); W.render(); if (again) songSheets[again.dataset.songs](); break; }
+    case 'hm-clipsong': songSheets['hm-clippick'](); break;
     case 'hm-clippick': W.closeSheet(); if (window.CLIPS) window.CLIPS.song(id); break;
     case 'hm-date': dateSheet(); break;
     case 'hm-nodate': { const s = next(); W.closeSheet(); if (s) patch(s.id, {date: ''}); break; }
@@ -510,6 +528,8 @@ document.addEventListener('change', x => { const t = x.target;
   if (t.dataset && t.dataset.hmday) { const p = week(); p[+t.dataset.hmday] = t.value; setCfg({plan: p}); if (!day().pdone) setDay({skill: '', pskip: 0}); }
   if (t.dataset && 'hmphoto' in t.dataset) addPhoto(t.files[0]); });
 
+const songSheets = {'hm-picked': pickSheet, 'hm-clippick': () => A().openSheet(`${sheetHead('Which song is this?')}${songRows('hm-clippick')}`), 'hm-mgpicked': () => M.pick()};
+
 /* ---------- plumbing ---------- */
 function tabs(el) { const T = [['room', 'ROOM', 'Today'], ['clips', 'CLIPS', 'Make one'], ['release', 'RELEASE', '25 places'], ['manager', 'MANAGER', M.label()]];
   el.innerHTML = T.map(([v, c, l]) => `<button data-go="hm:${v}" class="${view === v || (v === 'room' && view === 'ideas') ? 'on' : ''}"><span class="ch">${c}</span><span class="lbl">${l}</span></button>`).join(''); }
@@ -519,9 +539,9 @@ function render(m, tabsEl) {
   if (!A().loaded) { m.innerHTML = '<p class="empty">TUNING IN…</p>'; return; }
   if (view === 'clips' && window.CLIPS) { window.CLIPS.render(m); return; }
   if (view === 'manager' && M.busy() && m.querySelector('#mged')) return; // don't wipe a message being written
-  m.innerHTML = ({room: vRoom, ideas: vIdeas, release: vRelease, manager: M.render}[view] || vRoom)(); fit();
+  m.innerHTML = (view === 'release' || view === 'manager' ? artistBar() : '') + ({room: vRoom, ideas: vIdeas, release: vRelease, manager: M.render}[view] || vRoom)(); fit();
 }
 const summary = () => ({sub: `${plural(of('idea').length, 'idea')}${next() ? ` · next drop: ${next().title}` : ''}`});
-const M = window.MGR({A, e, H: () => H, setH, w, until, niceDate, plural, sec, sheetHead, kitVal, KIT, song, songRows, cfg, setCfg, disc, kitSheet, songSheet});
-window.HOMEHUB = {lyrics: id => { const s = song(id) || next(); return s ? kitVal(s, 'lyrics') : ''; }, title: id => (song(id) || {title: ''}).title, mapError: () => { mapErr = true; }, seeded: () => !!H.seed, onSnap, render, go, act, menu, summary, data: () => ({home: H, items: [...items.values()], finds: M.data()})};
+const M = window.MGR({A, e, H: () => H, setH, w, until, niceDate, plural, sec, sheetHead, kitVal, KIT, song: id => mine(song(id)), songRows, ownKey, artistId: () => who() || MAIN, sendCheck, who, artistName, cfg, setCfg, disc, kitSheet, songSheet});
+window.HOMEHUB = {lyrics: id => { const s = song(id) || next(); return s ? kitVal(s, 'lyrics') : ''; }, artistBar, title: id => (song(id) || {title: ''}).title, mapError: () => { mapErr = true; }, seeded: () => !!H.seed, onSnap, render, go, act, menu, summary, data: () => ({home: H, items: [...items.values()], finds: M.data()})};
 })();
