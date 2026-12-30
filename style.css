@@ -563,3 +563,21 @@ input[type=date]{width:100%;font:inherit;color:var(--text);background:#0d0d10;bo
 @media (prefers-reduced-motion:reduce){.hmpad.on{animation:none}}
 .hmday{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;margin-bottom:8px}
 .home main h1+.btn,.home main h1+.row{margin-top:12px}
+
+/* ---------- CLIPS ---------- */
+.cm h1{margin-bottom:2px}.cm .chips{margin:10px 0}.cmnote{margin:0 0 10px}
+.cmfile{position:relative;cursor:pointer}.cmfile input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.cmfile .btn{font-style:normal;display:grid;place-items:center}.cmfile.got{border-color:var(--chroma)}
+.cmfile:focus-within{outline:3px solid var(--chroma)}
+.cmprev{position:relative;width:min(100%,calc(58vh*9/16));margin:16px auto 0}
+.cmprev canvas{display:block;width:100%;border-radius:8px;background:#17171b;box-shadow:0 0 0 1px var(--line)}
+.cmprev video{position:absolute;right:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.cmprev i{position:absolute;left:0;right:0;bottom:-6px;height:3px;background:var(--chroma);transform:scaleX(0);transform-origin:0 0}
+#cmsay{color:var(--amber);min-height:1.5em;text-align:center;margin:12px 0 6px}
+.cmspan{grid-column:1/-1}
+.cm.making #cmlook,.cm.making #cmfiles,.cm.making #cmtrim,.cm.making #cmtracks,.cm.making #cmwords,.cm.making #cmout{opacity:.35;pointer-events:none}
+.cmslide{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin:8px 0}.cmslide input{width:100%;height:44px;accent-color:#8f76e6;margin:0}.cmslide .btn{min-width:46px;padding-left:0;padding-right:0}
+#cmwave{display:block;width:100%;height:55px}
+.cmtr{display:inline-flex;align-items:center;gap:7px;color:var(--soft);min-height:38px}.cmtr::before{content:"";width:12px;height:12px;border-radius:2px;background:var(--t)}
+.cm .chip{min-height:38px}#cmtap{margin:10px 0 4px;white-space:normal;line-height:1.15}
+.cmdone{margin:16px 0}.cmdone video{display:block;width:min(100%,260px);margin:0 auto 12px;border-radius:8px}
+.cm.blank .cmprev{display:none}

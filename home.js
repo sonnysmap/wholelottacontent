@@ -480,14 +480,15 @@ document.addEventListener('change', x => { const t = x.target;
   if (t.dataset && 'hmphoto' in t.dataset) addPhoto(t.files[0]); });
 
 /* ---------- plumbing ---------- */
-function tabs(el) { const T = [['room', 'ROOM', 'Today'], ['release', 'RELEASE', '25 places']];
+function tabs(el) { const T = [['room', 'ROOM', 'Today'], ['clips', 'CLIPS', 'Make one'], ['release', 'RELEASE', '25 places']];
   el.innerHTML = T.map(([v, c, l]) => `<button data-go="hm:${v}" class="${view === v || (v === 'room' && view === 'ideas') ? 'on' : ''}"><span class="ch">${c}</span><span class="lbl">${l}</span></button>`).join(''); }
-function go(v) { if (v === 'songs' || v === 'people') v = 'room'; if (v === 'record') { view = 'room'; A().render(); recordSheet(); return; } if (v === 'release' && view !== 'release') site = null; if (v === 'release' && view === 'release') site = null; view = v; A().render(); window.scrollTo(0, 0); }
+function go(v) { if (v === 'songs' || v === 'people') v = 'room'; if (v === 'record') { view = 'room'; A().render(); recordSheet(); return; } if (v === 'release' && view !== 'release') site = null; if (v === 'release' && view === 'release') site = null; if (v !== view && window.CLIPS) window.CLIPS.leave(); view = v; A().render(); window.scrollTo(0, 0); }
 function render(m, tabsEl) {
   tabs(tabsEl); tabsEl.hidden = false;
   if (!A().loaded) { m.innerHTML = '<p class="empty">TUNING IN…</p>'; return; }
+  if (view === 'clips' && window.CLIPS) { window.CLIPS.render(m); return; }
   m.innerHTML = ({room: vRoom, ideas: vIdeas, release: vRelease}[view] || vRoom)(); fit();
 }
 const summary = () => ({sub: `${plural(of('idea').length, 'idea')}${next() ? ` · next drop: ${next().title}` : ''}`});
-window.HOMEHUB = {seeded: () => !!H.seed, onSnap, render, go, act, menu, summary, data: () => ({home: H, items: [...items.values()]})};
+window.HOMEHUB = {lyrics: () => { const s = next(); return s ? kitVal(s, 'lyrics') : ''; }, seeded: () => !!H.seed, onSnap, render, go, act, menu, summary, data: () => ({home: H, items: [...items.values()]})};
 })();

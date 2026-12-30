@@ -29,3 +29,5 @@ The third space behind the logo (`yt.js`). It keeps a queue of Shorts with a tit
 ## HOME
 
 The room the app opens on (`home.js`). The clothesline (ideas), the TV (next drop), the guitar (today's one thing), the speaker (practice) and the pads (record) are buttons; the 45s and plants are just there for the look. The RELEASE tab holds the pitching links, draft emails and release guide; it never sends anything itself. Data lives under `users/<uid>/cq_home`, `cq_hq` and `cq_memo` (voice memos).
+
+The CLIPS tab (`clip.js`) makes vertical videos in the browser: a video plus a song plus words, or an Ableton arrangement drawn from the `.als`. The files picked there are never uploaded or stored. It records the canvas as it plays, so a 15 second clip takes 15 seconds.
