@@ -99,6 +99,7 @@ function importFile() {
       const out = el.querySelector('#vaultOut'), f = ev.target.files[0]; if (!f) return;
       try {
         const j = JSON.parse(await f.text());
+        if (j && j.wlc === 'ops') { out.innerHTML = await runOps(j); A.render(); return; }
         if (!j || j.wlc !== 'data' || typeof j.docs !== 'object') throw new Error('This isn\'t a wholelottacontent data file.');
         const ok = Object.entries(j.docs).filter(([p, d]) => /^cq_[a-z]+\/[\w.-]+$/.test(p) && d && typeof d === 'object');
         out.textContent = `Saving ${ok.length}…`;
@@ -108,6 +109,29 @@ function importFile() {
       } catch (e) { out.textContent = 'Couldn\'t import it: ' + (e && e.message || e); }
     });
   });
+}
+
+// {"wlc": "ops", "ops": [{"acct": 0, "drive": "<Drive id>", "to": "end", "why": "..."}]}: changes run against your
+// queue as it is right now. Only unposted videos move, nothing is deleted, and a video it can't find is skipped.
+async function runOps(j) {
+  const A = W(), e = A.esc, moved = [], skipped = [], by = {};
+  (j.ops || []).forEach(o => {
+    if (o.to !== 'end') return;
+    const p = [...A.posts.values()].find(x => x.acct === o.acct && !x.posted && A.isVideo(x.drive, o.drive));
+    if (!p) { skipped.push(o); return; }
+    (by[o.acct] = by[o.acct] || []).push({p, o});
+  });
+  const writes = [];
+  Object.keys(by).forEach(k => {
+    const a = +k, list = by[k].sort((x, y) => (x.p.order || 0) - (y.p.order || 0)), ids = new Set(list.map(x => x.p.id));
+    let top = Math.max(0, ...[...A.posts.values()].filter(x => x.acct === a && !x.posted && !ids.has(x.id)).map(x => x.order || 0));
+    list.forEach(({p, o}) => { const ch = {order: ++top, updated: Date.now()}; A.posts.set(p.id, {...p, ...ch}); writes.push(A.store.update('cq_posts/' + p.id, ch)); moved.push({a, t: A.label(p), why: o.why}); });
+  });
+  await Promise.all(writes);
+  const next = A.IDX.map(a => { const q = [...A.posts.values()].filter(x => x.acct === a && !x.posted).sort((x, y) => (x.order || 0) - (y.order || 0)); return `<div>${e(A.acctName(a))}: <b>${q[0] ? e(A.label(q[0])) : 'queue is empty'}</b></div>`; }).join('');
+  return `<b>Moved ${moved.length} to the end of their queue.</b> Nothing was deleted.${j.what ? ' ' + e(j.what) : ''}` +
+    moved.map(m => `<div class="small">${e(A.acctName(m.a))} · ${e(m.t)}${m.why ? ' <span class="muted">(' + e(m.why) + ')</span>' : ''}</div>`).join('') +
+    (skipped.length ? `<p class="small muted">${skipped.length} already posted or not in a queue, so left alone.</p>` : '') + `<p class="small" style="margin-top:8px">Up next now:</p>${next}`;
 }
 
 window.VAULT = {onSnap, box, importFile, poster: id => posters.get(id) || null, ok: () => !!(vault && vault.ok)};
